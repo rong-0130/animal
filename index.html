@@ -146,6 +146,34 @@
       background: #D5D2C8;
       border-radius: 9999px;
     }
+
+    /* 手機版可拖曳底部抽屜卡片樣式 (僅在 < 640px 生效，不影響電腦版) */
+    @media (max-width: 639px) {
+      #inspect-card {
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100vw !important;
+        max-height: 76vh !important;
+        border-bottom-left-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+        border-left: none !important;
+        border-right: none !important;
+        border-bottom: none !important;
+        padding-top: 0.5rem !important;
+        padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
+        transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, visibility 0.35s;
+      }
+      #inspect-card.dragging-sheet {
+        transition: none !important;
+      }
+      #inspect-card.panel-hidden-right {
+        transform: translateY(105%) !important;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+    }
   </style>
 </head>
 <body>
@@ -393,8 +421,14 @@
   <!-- 特寫檢視模式：右側標本檔案卡 (Inspect Mode Detail Panel)    -->
   <!-- ========================================================= -->
   <aside id="inspect-card" class="panel-transition panel-hidden-right fixed bottom-3 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 right-3 sm:right-7 z-30 w-[calc(100vw-1.5rem)] sm:w-96 museum-card rounded-2xl p-4 sm:p-6 pointer-events-auto max-h-[62vh] sm:max-h-[84vh] overflow-y-auto">
+    <!-- 手機版專用：手指上下拖曳拉高／拉低手把 -->
+    <div id="sheet-drag-handle" class="sm:hidden w-full pt-1 pb-2.5 flex flex-col items-center justify-center cursor-ns-resize touch-none">
+      <div class="w-11 h-1.5 rounded-full bg-[#C7C3B8]"></div>
+      <span id="sheet-drag-tip" class="text-[9px] tracking-[0.16em] text-[#989A94] mt-1">上下拖曳調整字卡高度</span>
+    </div>
+
     <!-- 頂部返回與編號 -->
-    <div class="flex items-center justify-between pb-3 hairline-b">
+    <div id="inspect-card-header" class="flex items-center justify-between pb-3 hairline-b touch-none sm:touch-auto">
       <div class="flex items-center gap-2">
         <span id="insp-unit-dot" class="w-2 h-2 rounded-full bg-[#2A7B76]"></span>
         <span id="insp-no" class="text-[11px] font-mono tracking-[0.14em] text-[#6E7175] uppercase">No. 01 / 22</span>
@@ -2093,9 +2127,14 @@
 
         const isMobile = window.innerWidth < 640;
         const offsetX = isMobile ? 0 : 0.65;
-        targetCamPos.set(offsetX, 1.35, isMobile ? 4.2 : 3.6);
-        targetControlsCenter.set(offsetX, isMobile ? 0.35 : 0.72, 0);
+        targetCamPos.set(offsetX, isMobile ? 1.25 : 1.35, isMobile ? 3.9 : 3.6);
+        targetControlsCenter.set(offsetX, isMobile ? 0.42 : 0.72, 0);
         isCameraLerping = true;
+
+        // 手機版進入特寫時預設收合在底部低位置，完整露出上方 3D 模型
+        if (isMobile && typeof setMobileSheetPosition === 'function') {
+          setMobileSheetPosition('peek');
+        }
       }
 
       function returnToOverview() {
@@ -2106,7 +2145,9 @@
         document.getElementById('overview-caption').classList.remove('panel-hidden-bottom');
         document.getElementById('overview-bottom-strip').classList.remove('panel-hidden-bottom');
 
-        document.getElementById('inspect-card').classList.add('panel-hidden-right');
+        const inspectCardEl = document.getElementById('inspect-card');
+        inspectCardEl.style.transform = '';
+        inspectCardEl.classList.add('panel-hidden-right');
         document.getElementById('inspect-hint').classList.add('panel-hidden-bottom');
 
         layoutCarousel(activeFilter);
@@ -2116,7 +2157,89 @@
       }
 
       // =========================================================
-      // 7. 滑鼠/觸控互動：展櫃旋轉 + Raycaster 點擊檢視
+      // 6.5 手機版字卡抽屜：手指上下拖曳跟隨拉高／拉低控制
+      // =========================================================
+      const inspectCardEl = document.getElementById('inspect-card');
+      const dragHandleEl = document.getElementById('sheet-drag-handle');
+      const dragHeaderEl = document.getElementById('inspect-card-header');
+      const dragTipEl = document.getElementById('sheet-drag-tip');
+
+      let sheetTranslateY = 0;
+      let isDraggingSheet = false;
+      let dragStartY = 0;
+      let dragStartTranslateY = 0;
+      let dragMoved = false;
+
+      function getPeekOffsetY() {
+        // 保留頂部約 152px 高度（顯示編號、動物名稱與台羅拼音），其餘往下收合不擋模型
+        const cardH = inspectCardEl.offsetHeight || Math.round(window.innerHeight * 0.62);
+        return Math.max(120, cardH - 152);
+      }
+
+      function setMobileSheetPosition(state) {
+        if (window.innerWidth >= 640) {
+          inspectCardEl.style.transform = '';
+          return;
+        }
+        if (state === 'expanded') {
+          sheetTranslateY = 0;
+          if (dragTipEl) dragTipEl.textContent = '向下拉低字卡檢視模型';
+        } else {
+          sheetTranslateY = getPeekOffsetY();
+          if (dragTipEl) dragTipEl.textContent = '向上拉高字卡查看介紹';
+        }
+        inspectCardEl.style.transform = `translateY(${sheetTranslateY}px)`;
+      }
+
+      function onSheetTouchStart(e) {
+        if (window.innerWidth >= 640 || currentMode !== 'inspect') return;
+        if (e.target.closest('button')) return; // 點擊返回按鈕時不觸發拖曳
+        isDraggingSheet = true;
+        dragMoved = false;
+        dragStartY = e.touches[0].clientY;
+        dragStartTranslateY = sheetTranslateY;
+        inspectCardEl.classList.add('dragging-sheet');
+      }
+
+      function onSheetTouchMove(e) {
+        if (!isDraggingSheet) return;
+        const currentY = e.touches[0].clientY;
+        const deltaY = currentY - dragStartY;
+        if (Math.abs(deltaY) > 4) dragMoved = true;
+
+        const maxOffset = getPeekOffsetY();
+        // 允許手指自由停留在任意高度（0 到 maxOffset 之間，並帶微幅彈性）
+        sheetTranslateY = Math.max(0, Math.min(maxOffset, dragStartTranslateY + deltaY));
+        inspectCardEl.style.transform = `translateY(${sheetTranslateY}px)`;
+        e.preventDefault();
+      }
+
+      function onSheetTouchEnd() {
+        if (!isDraggingSheet) return;
+        isDraggingSheet = false;
+        inspectCardEl.classList.remove('dragging-sheet');
+
+        const maxOffset = getPeekOffsetY();
+        if (!dragMoved) {
+          // 輕點手把時自動在高低兩段之間切換
+          setMobileSheetPosition(sheetTranslateY > maxOffset * 0.4 ? 'expanded' : 'peek');
+          return;
+        }
+        // 放開手指後保留在目前拖曳的位置，並更新提示文字
+        if (dragTipEl) {
+          dragTipEl.textContent = sheetTranslateY > maxOffset * 0.5 ? '向上拉高字卡查看介紹' : '向下拉低字卡檢視模型';
+        }
+      }
+
+      [dragHandleEl, dragHeaderEl].forEach((el) => {
+        if (!el) return;
+        el.addEventListener('touchstart', onSheetTouchStart, { passive: true });
+        el.addEventListener('touchmove', onSheetTouchMove, { passive: false });
+        el.addEventListener('touchend', onSheetTouchEnd);
+      });
+
+      // =========================================================
+      // 7. 3D 畫布滑鼠/觸控拖曳旋轉與點擊選取 (Raycasting)
       // =========================================================
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
@@ -2324,6 +2447,9 @@
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
+        if (window.innerWidth >= 640) {
+          inspectCardEl.style.transform = '';
+        }
       });
 
       const clock = new THREE.Clock();
