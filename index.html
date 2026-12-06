@@ -410,18 +410,12 @@
         <h2 id="insp-hanzi" class="font-serif-tc text-2xl sm:text-3xl font-bold text-[#1E2022] tracking-wide">兔仔</h2>
         <span id="insp-mandarin" class="text-xs px-2.5 py-0.5 rounded-full bg-[#EAE8E0] text-[#6E7175] font-medium">華語：兔子</span>
       </div>
-      <p id="insp-tailo" class="text-base sm:text-lg font-mono font-semibold text-[#2A7B76] mt-1">thòo-á</p>
-    </div>
-
-    <!-- 發音朗讀與測驗提示列 -->
-    <div class="mt-3 flex items-center gap-2">
-      <button id="btn-speak" class="flex-1 py-2 px-3 rounded-xl hairline-all bg-white hover:bg-[#F6F5F0] text-xs font-medium text-[#1E2022] flex items-center justify-center gap-1.5 transition-colors">
-        <span>🔊</span>
-        <span>唸出動物名稱提示</span>
-      </button>
-      <button id="btn-inspect-reveal" class="py-2 px-3 rounded-xl hairline-all bg-white hover:bg-[#F6F5F0] text-xs font-medium text-[#6E7175] hidden">
-        顯示解答
-      </button>
+      <div class="flex items-center justify-between gap-2 mt-1">
+        <p id="insp-tailo" class="text-base sm:text-lg font-mono font-semibold text-[#2A7B76]">thòo-á</p>
+        <button id="btn-inspect-reveal" class="py-1 px-2.5 rounded-lg hairline-all bg-white hover:bg-[#F6F5F0] text-[11px] font-medium text-[#6E7175] hidden shrink-0">
+          顯示解答
+        </button>
+      </div>
     </div>
 
     <!-- 課程規格與課文例句 -->
@@ -2177,21 +2171,6 @@
       document.getElementById('btn-inspect-reveal').addEventListener('click', () => {
         document.getElementById('insp-hanzi').classList.remove('quiz-blur');
         document.getElementById('insp-tailo').classList.remove('quiz-blur');
-      });
-
-      // 語音朗讀提示 (Web Speech API)
-      document.getElementById('btn-speak').addEventListener('click', () => {
-        const a = ANIMALS[selectedIdx];
-        if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(`${a.hanzi}，${a.mandarin}`);
-          utter.lang = 'zh-TW';
-          utter.rate = 0.9;
-          window.speechSynthesis.speak(utter);
-          showToast(`正在朗讀：${a.hanzi} (${a.tailo})`);
-        } else {
-          showToast(`${a.hanzi} · 台羅拼音：${a.tailo}`);
-        }
       });
 
       // 匯出 .GLB 3D 模型檔
