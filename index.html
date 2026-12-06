@@ -1,0 +1,2319 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TAIGI 3D SPECIMEN CABINET · 台語動物標本收藏櫃</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Noto Serif TC, Noto Sans TC, Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
+
+  <!-- Three.js r128 + OrbitControls + GLTFExporter via jsDelivr CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+
+  <style>
+    :root {
+      --bg-washi: #F6F5F0;
+      --dot-color: #D5D2C8;
+      --hairline: #E2DFD5;
+      --ink-primary: #1E2022;
+      --ink-secondary: #6E7175;
+      --ink-muted: #989A94;
+      --accent-teal: #2A7B76;
+      --accent-amber: #C68B3C;
+      --accent-terra: #B85D43;
+      --card-surface: rgba(252, 251, 248, 0.88);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-washi);
+      background-image: radial-gradient(var(--dot-color) 1.1px, transparent 1.1px);
+      background-size: 20px 20px;
+      color: var(--ink-primary);
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .font-serif-tc {
+      font-family: 'Noto Serif TC', Georgia, serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* 博物館紙本卡片質感 */
+    .museum-card {
+      background: var(--card-surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--hairline);
+      box-shadow: 0 10px 30px -12px rgba(30, 32, 34, 0.07);
+    }
+
+    .hairline-b { border-bottom: 1px solid var(--hairline); }
+    .hairline-t { border-top: 1px solid var(--hairline); }
+    .hairline-all { border: 1px solid var(--hairline); }
+
+    /* 面板過渡動畫 */
+    .panel-transition {
+      transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+                  visibility 0.4s;
+    }
+
+    .panel-hidden-left {
+      opacity: 0;
+      transform: translateX(-24px);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .panel-hidden-right {
+      opacity: 0;
+      transform: translateX(24px);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .panel-hidden-bottom {
+      opacity: 0;
+      transform: translateY(20px);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* 底部縮圖卡 */
+    .thumb-card {
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .thumb-card:hover {
+      transform: translateY(-2px);
+      border-color: #BDB9AC;
+      background: #FFFFFF;
+    }
+    .thumb-card.active {
+      border-color: var(--accent-teal);
+      background: #FFFFFF;
+      box-shadow: 0 8px 20px -8px rgba(42, 123, 118, 0.22);
+    }
+
+    /* 測驗模式遮罩 */
+    .quiz-blur {
+      filter: blur(5px);
+      opacity: 0.35;
+      transition: all 0.25s ease;
+    }
+    .quiz-blur:hover {
+      filter: blur(0);
+      opacity: 1;
+    }
+
+    /* 自訂極細捲軸 */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D5D2C8;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D 畫布 -->
+  <div id="canvas-container"></div>
+
+  <!-- 載入畫面 -->
+  <div id="loader" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#F6F5F0] transition-opacity duration-500">
+    <div class="w-9 h-9 rounded-full border-2 border-[#E2DFD5] border-t-[#2A7B76] animate-spin mb-3"></div>
+    <div class="text-xs font-medium tracking-[0.2em] text-[#1E2022] uppercase">BUILDING 22 TAIGI 3D SPECIMENS...</div>
+    <div class="text-[11px] text-[#6E7175] mt-1">正在建構《兔仔佮龜比賽》22 種動物立體模型</div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 頂部導覽列 (Top Header Bar)                                 -->
+  <!-- ========================================================= -->
+  <header class="fixed top-0 left-0 right-0 z-30 px-4 sm:px-6 py-2.5 bg-[#F6F5F0]/88 backdrop-blur-md hairline-b pointer-events-auto">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <!-- 左側主標題與課程副標 -->
+      <div class="flex items-center gap-3">
+        <button id="btn-home" class="text-left group flex items-center gap-2.5 focus:outline-none">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#2A7B76] group-hover:scale-125 transition-transform shrink-0"></span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs sm:text-sm font-bold tracking-[0.12em] text-[#1E2022]">TAIGI 3D SPECIMEN CABINET</span>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-[#EAE8E0] text-[#1E2022]">台語動物標本收藏櫃</span>
+            </div>
+            <p class="text-[11px] text-[#6E7175] mt-0.5">
+              第三課・兔仔佮龜比賽 <span class="font-mono text-[#2A7B76]">(thòo-á kap ku pí-sài)</span>
+            </p>
+          </div>
+        </button>
+      </div>
+
+      <!-- 中央單元篩選藥丸 (Category Filter Pills) -->
+      <div id="filter-pills" class="flex items-center gap-1 overflow-x-auto max-w-full py-0.5">
+        <button data-unit="all" class="filter-pill active px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all bg-[#1E2022] text-white shadow-sm">
+          全部 (22)
+        </button>
+        <button data-unit="story" class="filter-pill px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all bg-white/80 hover:bg-white text-[#6E7175] hairline-all">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#2A7B76] mr-1"></span>課文動物詞彙 (4)
+        </button>
+        <button data-unit="daily" class="filter-pill px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all bg-white/80 hover:bg-white text-[#6E7175] hairline-all">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#C68B3C] mr-1"></span>認識其他動物 (8)
+        </button>
+        <button data-unit="quiz" class="filter-pill px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all bg-white/80 hover:bg-white text-[#6E7175] hairline-all">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#B85D43] mr-1"></span>猜猜台語怎麼念 (10)
+        </button>
+      </div>
+
+      <!-- 右側統計計數器 -->
+      <div class="hidden xl:flex items-center gap-4 text-right">
+        <div>
+          <div class="text-xs font-bold tracking-wider text-[#1E2022]">22 <span class="text-[10px] font-normal text-[#6E7175]">ANIMALS</span></div>
+          <div class="text-[9px] tracking-[0.14em] text-[#989A94] uppercase">收錄物種</div>
+        </div>
+        <div class="w-px h-6 bg-[#E2DFD5]"></div>
+        <div>
+          <div class="text-xs font-bold tracking-wider text-[#1E2022]">3 <span class="text-[10px] font-normal text-[#6E7175]">UNITS</span></div>
+          <div class="text-[9px] tracking-[0.14em] text-[#989A94] uppercase">教學單元</div>
+        </div>
+        <div class="w-px h-6 bg-[#E2DFD5]"></div>
+        <div>
+          <div class="text-xs font-bold tracking-wider text-[#2A7B76]">TÂI-LÔ</div>
+          <div class="text-[9px] tracking-[0.14em] text-[#989A94] uppercase">台羅拼音對照</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- 總覽模式：左側儀表板 (單元環形圖 + 22格動物標本矩陣)         -->
+  <!-- ========================================================= -->
+  <aside id="overview-left" class="panel-transition fixed top-20 sm:top-20 left-5 z-20 w-64 hidden lg:flex flex-col gap-3.5 pointer-events-auto">
+    <!-- 卡片 1：單元結構環形圖 -->
+    <div class="museum-card rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="text-[10px] font-semibold tracking-[0.15em] text-[#6E7175] uppercase">CURRICULUM · 單元組成</span>
+        <span class="text-[10px] font-mono text-[#989A94]">22 TOTAL</span>
+      </div>
+
+      <div class="flex items-center gap-3.5">
+        <!-- SVG Donut (4/22 = 18.2%, 8/22 = 36.4%, 10/22 = 45.4%, 圓周長 C=87.96) -->
+        <div class="relative w-20 h-20 shrink-0">
+          <svg viewBox="0 0 36 36" class="w-full h-full -rotate-90">
+            <circle cx="18" cy="18" r="14" fill="none" stroke="#EAE8E0" stroke-width="3.6"></circle>
+            <!-- 課文動物詞彙 4/22 -> 16.0 -->
+            <circle cx="18" cy="18" r="14" fill="none" stroke="#2A7B76" stroke-width="3.6" stroke-dasharray="16.0 88" stroke-dashoffset="0"></circle>
+            <!-- 認識其他動物 8/22 -> 32.0 -->
+            <circle cx="18" cy="18" r="14" fill="none" stroke="#C68B3C" stroke-width="3.6" stroke-dasharray="32.0 88" stroke-dashoffset="-16.0"></circle>
+            <!-- 猜猜台語怎麼念 10/22 -> 40.0 -->
+            <circle cx="18" cy="18" r="14" fill="none" stroke="#B85D43" stroke-width="3.6" stroke-dasharray="40.0 88" stroke-dashoffset="-48.0"></circle>
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span class="text-sm font-bold text-[#1E2022] leading-none">22</span>
+            <span class="text-[8px] tracking-widest text-[#989A94] mt-0.5">SPECIES</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5 text-[11px] flex-1">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-1.5 text-[#1E2022]">
+              <i class="w-2 h-2 rounded-full bg-[#2A7B76]"></i>課文詞彙
+            </span>
+            <span class="font-mono text-[10px] text-[#6E7175]">4 隻</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-1.5 text-[#1E2022]">
+              <i class="w-2 h-2 rounded-full bg-[#C68B3C]"></i>其他動物
+            </span>
+            <span class="font-mono text-[10px] text-[#6E7175]">8 隻</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-1.5 text-[#1E2022]">
+              <i class="w-2 h-2 rounded-full bg-[#B85D43]"></i>猜猜台語
+            </span>
+            <span class="font-mono text-[10px] text-[#6E7175]">10 隻</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡片 2：22 格互動動物標本矩陣 (Heatmap Matrix) -->
+    <div class="museum-card rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[10px] font-semibold tracking-[0.15em] text-[#6E7175] uppercase">SPECIMEN MATRIX · 標本索引</span>
+        <span class="text-[10px] font-mono text-[#2A7B76]">01–22</span>
+      </div>
+      <p id="matrix-hover-label" class="text-[11px] text-[#6E7175] h-4 mb-2.5 truncate">
+        移至方格預覽 · 點擊進入 3D 檢視
+      </p>
+
+      <!-- 22 格方陣 -->
+      <div id="specimen-matrix" class="grid grid-cols-6 gap-1.5">
+        <!-- 由 JS 動態填入 01–22 方格 -->
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========================================================= -->
+  <!-- 總覽模式：右側儀表板 (單元收集進度 + 課堂「台語唸唸看」測驗) -->
+  <!-- ========================================================= -->
+  <aside id="overview-right" class="panel-transition fixed top-20 sm:top-20 right-5 z-20 w-64 hidden lg:flex flex-col gap-3.5 pointer-events-auto">
+    <!-- 卡片 1：單元收錄進度條 -->
+    <div class="museum-card rounded-2xl p-4">
+      <div class="flex items-baseline justify-between mb-1">
+        <span class="text-[10px] font-semibold tracking-[0.15em] text-[#6E7175] uppercase">CABINET PROGRESS</span>
+        <span class="text-[11px] font-mono font-bold text-[#2A7B76]">100%</span>
+      </div>
+      <div class="flex items-baseline gap-1.5 mb-3.5">
+        <span class="text-2xl font-serif-tc font-bold text-[#1E2022]">22</span>
+        <span class="text-xs text-[#989A94] font-mono">/ 22 全課動物已建模</span>
+      </div>
+
+      <div class="space-y-2.5">
+        <button data-unit="story" class="progress-unit-btn w-full text-left group">
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-[#1E2022] font-medium group-hover:text-[#2A7B76] transition-colors">課文動物詞彙</span>
+            <span class="font-mono text-[10px] text-[#6E7175]">4 / 4 · 100%</span>
+          </div>
+          <div class="w-full h-1.5 bg-[#EAE8E0] rounded-full overflow-hidden">
+            <div class="h-full bg-[#2A7B76] rounded-full" style="width: 100%"></div>
+          </div>
+        </button>
+
+        <button data-unit="daily" class="progress-unit-btn w-full text-left group">
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-[#1E2022] font-medium group-hover:text-[#C68B3C] transition-colors">認識其他動物</span>
+            <span class="font-mono text-[10px] text-[#6E7175]">8 / 8 · 100%</span>
+          </div>
+          <div class="w-full h-1.5 bg-[#EAE8E0] rounded-full overflow-hidden">
+            <div class="h-full bg-[#C68B3C] rounded-full" style="width: 100%"></div>
+          </div>
+        </button>
+
+        <button data-unit="quiz" class="progress-unit-btn w-full text-left group">
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-[#1E2022] font-medium group-hover:text-[#B85D43] transition-colors">猜猜台語怎麼念</span>
+            <span class="font-mono text-[10px] text-[#6E7175]">10 / 10 · 100%</span>
+          </div>
+          <div class="w-full h-1.5 bg-[#EAE8E0] rounded-full overflow-hidden">
+            <div class="h-full bg-[#B85D43] rounded-full" style="width: 100%"></div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 卡片 2：課堂互動「台語唸唸看」測驗開關 -->
+    <div class="museum-card rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[10px] font-semibold tracking-[0.15em] text-[#6E7175] uppercase">QUIZ PRACTICE · 課堂測驗</span>
+      </div>
+      <p class="text-[11px] text-[#6E7175] mb-3 leading-relaxed">
+        遮蔽漢字或台羅拼音，看 3D 模型考考學生台語怎麼唸！
+      </p>
+
+      <div class="space-y-2">
+        <button id="toggle-hide-hanzi" class="w-full py-1.5 px-3 rounded-xl hairline-all bg-white/80 hover:bg-white flex items-center justify-between text-xs text-[#1E2022] transition-colors">
+          <span>遮蔽台語漢字</span>
+          <span id="status-hide-hanzi" class="text-[10px] font-mono text-[#989A94]">OFF</span>
+        </button>
+        <button id="toggle-hide-tailo" class="w-full py-1.5 px-3 rounded-xl hairline-all bg-white/80 hover:bg-white flex items-center justify-between text-xs text-[#1E2022] transition-colors">
+          <span>遮蔽台羅拼音</span>
+          <span id="status-hide-tailo" class="text-[10px] font-mono text-[#989A94]">OFF</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========================================================= -->
+  <!-- 總覽模式：中央懸浮標題與左右切換箭頭                         -->
+  <!-- ========================================================= -->
+  <div id="overview-caption" class="panel-transition fixed bottom-28 sm:bottom-32 left-1/2 -translate-x-1/2 z-20 text-center pointer-events-none w-full px-4">
+    <div class="inline-flex items-center gap-2 pointer-events-auto mb-1.5">
+      <button id="carousel-prev" title="向左轉動展台" class="w-7 h-7 rounded-full museum-card flex items-center justify-center text-[#1E2022] hover:bg-white transition-colors text-xs">
+        ←
+      </button>
+      <div id="hover-pill" class="px-3.5 py-1 rounded-full bg-white/95 hairline-all text-[11px] font-medium text-[#2A7B76] shadow-sm">
+        拖曳旋轉展櫃 · 點擊任意 3D 動物進入檢視
+      </div>
+      <button id="carousel-next" title="向右轉動展台" class="w-7 h-7 rounded-full museum-card flex items-center justify-center text-[#1E2022] hover:bg-white transition-colors text-xs">
+        →
+      </button>
+    </div>
+
+    <h2 id="center-focus-title" class="font-serif-tc text-base sm:text-lg font-bold text-[#1E2022] tracking-wide">
+      01. 兔仔 <span class="font-mono text-xs sm:text-sm font-normal text-[#2A7B76]">(thòo-á)</span>
+    </h2>
+    <p class="text-[10px] tracking-[0.22em] text-[#989A94] uppercase mt-0.5">
+      DRAG TO ROTATE · CLICK A PIECE TO INSPECT
+    </p>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 總覽模式：底部橫向 22 隻動物縮圖捲動列                       -->
+  <!-- ========================================================= -->
+  <nav id="overview-bottom-strip" class="panel-transition fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[95vw] max-w-4xl pointer-events-auto">
+    <div id="thumbnail-strip" class="flex items-center gap-2 overflow-x-auto pb-1.5 pt-0.5 px-1">
+      <!-- 由 JS 動態產生全部 22 張縮圖卡片 -->
+    </div>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- 特寫檢視模式：右側標本檔案卡 (Inspect Mode Detail Panel)    -->
+  <!-- ========================================================= -->
+  <aside id="inspect-card" class="panel-transition panel-hidden-right fixed bottom-3 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 right-3 sm:right-7 z-30 w-[calc(100vw-1.5rem)] sm:w-96 museum-card rounded-2xl p-4 sm:p-6 pointer-events-auto max-h-[62vh] sm:max-h-[84vh] overflow-y-auto">
+    <!-- 頂部返回與編號 -->
+    <div class="flex items-center justify-between pb-3 hairline-b">
+      <div class="flex items-center gap-2">
+        <span id="insp-unit-dot" class="w-2 h-2 rounded-full bg-[#2A7B76]"></span>
+        <span id="insp-no" class="text-[11px] font-mono tracking-[0.14em] text-[#6E7175] uppercase">No. 01 / 22</span>
+      </div>
+      <button id="btn-back-overview" class="text-xs font-medium text-[#2A7B76] hover:underline flex items-center gap-1">
+        <span>← 返回收藏櫃總覽</span>
+      </button>
+    </div>
+
+    <!-- 台語漢字 + 台羅拼音 + 華語對照 -->
+    <div class="mt-3.5">
+      <div class="flex items-baseline justify-between gap-2">
+        <h2 id="insp-hanzi" class="font-serif-tc text-2xl sm:text-3xl font-bold text-[#1E2022] tracking-wide">兔仔</h2>
+        <span id="insp-mandarin" class="text-xs px-2.5 py-0.5 rounded-full bg-[#EAE8E0] text-[#6E7175] font-medium">華語：兔子</span>
+      </div>
+      <p id="insp-tailo" class="text-base sm:text-lg font-mono font-semibold text-[#2A7B76] mt-1">thòo-á</p>
+    </div>
+
+    <!-- 發音朗讀與測驗提示列 -->
+    <div class="mt-3 flex items-center gap-2">
+      <button id="btn-speak" class="flex-1 py-2 px-3 rounded-xl hairline-all bg-white hover:bg-[#F6F5F0] text-xs font-medium text-[#1E2022] flex items-center justify-center gap-1.5 transition-colors">
+        <span>🔊</span>
+        <span>唸出動物名稱提示</span>
+      </button>
+      <button id="btn-inspect-reveal" class="py-2 px-3 rounded-xl hairline-all bg-white hover:bg-[#F6F5F0] text-xs font-medium text-[#6E7175] hidden">
+        顯示解答
+      </button>
+    </div>
+
+    <!-- 課程規格與課文例句 -->
+    <div class="mt-3.5 pt-3 hairline-t space-y-2 text-xs">
+      <div class="flex justify-between items-center">
+        <span class="text-[10px] tracking-[0.14em] text-[#989A94] uppercase">UNIT 教學單元</span>
+        <span id="insp-unit" class="font-medium text-[#1E2022]">課文動物詞彙</span>
+      </div>
+      <div class="bg-[#EFECE4]/80 rounded-xl p-2.5 hairline-all">
+        <div class="text-[10px] tracking-[0.12em] text-[#6E7175] uppercase mb-1">LESSON CONTEXT · 簡報例句 / 情境</div>
+        <p id="insp-lesson" class="text-xs font-medium text-[#1E2022] leading-relaxed">
+          兔仔合龜欲走標 (thòo-á kah ku beh tsáu-pio)
+        </p>
+      </div>
+    </div>
+
+    <!-- 3D 模型特徵說明 -->
+    <p id="insp-notes" class="mt-3 pt-3 hairline-t text-xs text-[#6E7175] leading-relaxed">
+      米白色圓潤身軀搭配直立粉紅內耳、圓球棉花糖尾巴與粉紅小鼻，可 360° 旋轉檢視立體造型。
+    </p>
+
+    <!-- 匯出 .GLB 3D 模型按鈕 -->
+    <div class="mt-3.5 pt-3 hairline-t">
+      <button id="btn-export-glb" class="w-full py-2.5 px-4 rounded-xl bg-[#2A7B76] hover:bg-[#226460] text-white text-xs font-medium tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+        <span id="btn-export-label">匯出 .GLB 3D 模型</span>
+      </button>
+    </div>
+
+    <!-- 上一隻 / 下一隻 切換列 -->
+    <div class="mt-3 pt-3 hairline-t grid grid-cols-2 gap-2">
+      <button id="btn-prev" class="py-2 px-3 rounded-xl hairline-all bg-white/80 hover:bg-white text-xs font-medium text-[#1E2022] transition-colors">
+        ← 上一隻 (Prev)
+      </button>
+      <button id="btn-next" class="py-2 px-3 rounded-xl hairline-all bg-white/80 hover:bg-white text-xs font-medium text-[#1E2022] transition-colors">
+        下一隻 (Next) →
+      </button>
+    </div>
+  </aside>
+
+  <!-- 特寫模式：360° 旋轉提示 -->
+  <div id="inspect-hint" class="panel-transition panel-hidden-bottom fixed bottom-5 left-1/2 sm:left-[34%] -translate-x-1/2 z-20 pointer-events-none text-center hidden sm:block">
+    <p class="text-[10px] tracking-[0.22em] text-[#989A94] uppercase">DRAG 360° TO ROTATE · SCROLL TO ZOOM · ESC TO OVERVIEW</p>
+  </div>
+
+  <!-- Toast 通知氣泡 -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 museum-card px-4 py-2 rounded-full text-xs text-[#2A7B76] font-medium opacity-0 pointer-events-none transition-opacity duration-300 flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-[#2A7B76]"></span>
+    <span id="toast-text">已匯出模型檔案</span>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 主程式：22 種台語動物 3D 雕塑建構 + 收藏櫃互動系統           -->
+  <!-- ========================================================= -->
+  <script>
+    (function () {
+      // =========================================================
+      // 1. 完整 22 種動物資料庫 (對照《第三課、兔仔佮龜比賽》簡報)
+      // =========================================================
+      const ANIMALS = [
+        {
+          id: 1, code: '01', hanzi: '兔仔', tailo: 'thòo-á', mandarin: '兔子',
+          unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
+          lesson: '課文：兔仔合龜欲走標 (thòo-á kah ku beh tsáu-pio)，啥人會贏予你臆！',
+          notes: '圓潤白兔造型，具備修長粉紅內耳、圓球棉花尾巴與粉紅鼻頭。',
+          glbName: 'taigi_01_thoo-a.glb'
+        },
+        {
+          id: 2, code: '02', hanzi: '龜', tailo: 'ku', mandarin: '烏龜',
+          unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
+          lesson: '課文：兔仔合龜欲走標 (thòo-á kah ku beh tsáu-pio)，龜一步一步慢慢仔行。',
+          notes: '深橄欖棕拱形背甲搭配幾何盾片紋理，黃紋頭頸向前伸展。',
+          glbName: 'taigi_02_ku.glb'
+        },
+        {
+          id: 3, code: '03', hanzi: '鹿（鹿仔）', tailo: 'lo̍k-á', mandarin: '鹿',
+          unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
+          lesson: '課文：鹿仔做裁判 (lo̍k-á tsò tshâi-phuànn)。',
+          notes: '台灣梅花鹿風格，暖栗色身軀點綴乳白梅花斑點與分叉鹿角。',
+          glbName: 'taigi_03_lok-a.glb'
+        },
+        {
+          id: 4, code: '04', hanzi: '烏熊', tailo: 'oo-hîm', mandarin: '黑熊',
+          unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
+          lesson: '課文：烏熊大聲喝 (oo-hîm tuā-siann huah)：加油！加油！',
+          notes: '台灣黑熊造型，厚實黑毛身軀搭配胸前標誌性的白色 V 字新月紋。',
+          glbName: 'taigi_04_oo-him.glb'
+        },
+        {
+          id: 5, code: '05', hanzi: '膨鼠', tailo: 'phòng-tshí / phòng-tshú', mandarin: '松鼠',
+          unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
+          lesson: '認識其他動物：膨鼠 (phòng-tshí / phòng-tshú) 佇樹頂跳來跳去。',
+          notes: '紅棕色直立坐姿松鼠，雙手捧著橡實，背後有大型 S 形蓬鬆捲尾。',
+          glbName: 'taigi_05_phong-tshi.glb'
+        },
+        {
+          id: 6, code: '06', hanzi: '鴨（仔）', tailo: 'ah-á', mandarin: '鴨子',
+          unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
+          lesson: '認識其他動物：白白的鴨仔 (ah-á) 佇草埔行路。',
+          notes: '純白圓滑流線體態，搭配亮橘色扁平鴨嘴與橘色蹼足。',
+          glbName: 'taigi_06_ah-a.glb'
+        },
+        {
+          id: 7, code: '07', hanzi: '狗（仔）', tailo: 'káu-á', mandarin: '狗',
+          unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
+          lesson: '認識其他動物：忠心的狗仔 (káu-á) 搖尾溜。',
+          notes: '金黃色乖巧坐姿小狗，帶有下垂大耳、紅色項圈與上翹尾巴。',
+          glbName: 'taigi_07_kau-a.glb'
+        },
+        {
+          id: 8, code: '08', hanzi: '雞（仔）', tailo: 'ke-á / kue-á', mandarin: '雞',
+          unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
+          lesson: '認識其他動物：母雞帶雞仔囝 (ke-á / kue-á) 散步。',
+          notes: '金褐色圓潤雞身，頭頂鮮紅雞冠與肉垂，搭配層疊翹尾羽。',
+          glbName: 'taigi_08_ke-a.glb'
+        },
+        {
+          id: 9, code: '09', hanzi: '貓（仔）', tailo: 'niau-á', mandarin: '貓',
+          unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
+          lesson: '認識其他動物：古錐的貓仔 (niau-á) 瞇目睏。',
+          notes: '三花坐姿貓咪，尖挺三角貓耳、細長鬍鬚與優雅捲曲長尾。',
+          glbName: 'taigi_09_niau-a.glb'
+        },
+        {
+          id: 10, code: '10', hanzi: '牛', tailo: 'gû', mandarin: '牛',
+          unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
+          lesson: '認識其他動物：大隻的牛 (gû) 頭頂有彎彎的牛角。',
+          notes: '健壯深褐水牛體態，頭頂一對彎月形雙角與寬厚淺色鼻吻。',
+          glbName: 'taigi_10_gu.glb'
+        },
+        {
+          id: 11, code: '11', hanzi: '粉鳥（仔）', tailo: 'hún-tsiáu-á', mandarin: '鴿子',
+          unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
+          lesson: '認識其他動物：粉鳥仔 (hún-tsiáu-á) 佇塗跤啄米。',
+          notes: '藍灰色圓潤鴿身，頸部帶有藍綠金屬光澤，翅膀有深色橫紋。',
+          glbName: 'taigi_11_hun-tsiau-a.glb'
+        },
+        {
+          id: 12, code: '12', hanzi: '豬（仔）', tailo: 'ti / tu', mandarin: '豬',
+          unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
+          lesson: '認識其他動物：圓滾滾的豬仔 (ti / tu) 走來走去。',
+          notes: '粉紅色圓胖小豬，扁平雙孔豬鼻、前傾大耳與螺旋捲尾。',
+          glbName: 'taigi_12_ti.glb'
+        },
+        {
+          id: 13, code: '13', hanzi: '蛇', tailo: 'tsuâ', mandarin: '蛇',
+          unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
+          lesson: '猜猜我的台語怎麼念：蛇 (tsuâ) 盤佇青綠的葉仔頂懸。',
+          notes: '翠綠與金黃背紋相間的 S 形盤繞長蛇，昂首吐出紅色分叉信子。',
+          glbName: 'taigi_13_tsua.glb'
+        },
+        {
+          id: 14, code: '14', hanzi: '羊（仔）', tailo: 'iûnn', mandarin: '羊',
+          unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
+          lesson: '猜猜我的台語怎麼念：白綿綿的羊仔 (iûnn)。',
+          notes: '由多顆球體組成的雲朵般蓬鬆白羊毛身軀，搭配深色臉龐與小彎角。',
+          glbName: 'taigi_14_iunn.glb'
+        },
+        {
+          id: 15, code: '15', hanzi: '猴子', tailo: 'kâu', mandarin: '猴子',
+          unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
+          lesson: '猜猜我的台語怎麼念：猴子 (kâu) 坐佇樹枝頂看風景。',
+          notes: '暖棕色坐姿獼猴，蜜桃色臉譜、圓形側耳與修長靈活的捲曲長尾。',
+          glbName: 'taigi_15_kau.glb'
+        },
+        {
+          id: 16, code: '16', hanzi: '長頷鹿', tailo: 'tn̂g-ām-lo̍k / kî-lîn-lo̍k', mandarin: '長頸鹿',
+          unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
+          lesson: '猜猜我的台語怎麼念：頷頸長長的長頷鹿 (tn̂g-ām-lo̍k / kî-lîn-lo̍k)。',
+          notes: '金黃色高挑身軀佈滿褐色多邊形斑塊，超長脖頸附棕色鬃毛與頭頂小角。',
+          glbName: 'taigi_16_tng-am-lok.glb'
+        },
+        {
+          id: 17, code: '17', hanzi: '待鵝（企鵝）', tailo: 'khiā-gô', mandarin: '企鵝',
+          unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
+          lesson: '猜猜我的台語怎麼念：行路搖搖擺擺的待鵝 (khiā-gô)。',
+          notes: '黑白燕尾服配色企鵝，張開雙鰭、帽帶紋臉部與橘粉色腳掌。',
+          glbName: 'taigi_17_khia-go.glb'
+        },
+        {
+          id: 18, code: '18', hanzi: '斑馬', tailo: 'pan-bé / hue-tiâu-bé', mandarin: '斑馬',
+          unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
+          lesson: '猜猜我的台語怎麼念：身軀有烏白條紋的斑馬 (pan-bé / hue-tiâu-bé)。',
+          notes: '雪白馬身環繞鮮明黑色斑馬條紋，直立條紋鬃毛與黑色蹄足。',
+          glbName: 'taigi_18_pan-be.glb'
+        },
+        {
+          id: 19, code: '19', hanzi: '番鼠', tailo: 'huan-tshí / huan-tshú', mandarin: '天竺鼠／倉鼠',
+          unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
+          lesson: '猜猜我的台語怎麼念：細隻圓滾滾的番鼠 (huan-tshí / huan-tshú)。',
+          notes: '奶油白與焦糖棕拼色胖嘟嘟天竺鼠，粉紅小圓耳與短巧無長尾體型。',
+          glbName: 'taigi_19_huan-tshi.glb'
+        },
+        {
+          id: 20, code: '20', hanzi: '水獺', tailo: 'tsuí-thuah', mandarin: '水獺',
+          unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
+          lesson: '猜猜我的台語怎麼念：愛泅水的水獺 (tsuí-thuah)。',
+          notes: '流線型深棕色水獺身軀，搭配奶油色喉腹、粗壯漸細泳尾與小鬚鬚。',
+          glbName: 'taigi_20_tsui-thuah.glb'
+        },
+        {
+          id: 21, code: '21', hanzi: '洗熊', tailo: 'sé-hîm / sé-tshiú-hîm', mandarin: '浣熊',
+          unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
+          lesson: '猜猜我的台語怎麼念：目睭烏烏一圈的洗熊 (sé-hîm / sé-tshiú-hîm)。',
+          notes: '灰棕色蓬鬆浣熊，具備招牌黑色強盜眼罩與黑棕相間的粗大環紋尾。',
+          glbName: 'taigi_21_se-him.glb'
+        },
+        {
+          id: 22, code: '22', hanzi: '刺蝟', tailo: 'tsiam-uī', mandarin: '刺蝟',
+          unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
+          lesson: '猜猜我的台語怎麼念：規身軀攏是刺的刺蝟 (tsiam-uī)。',
+          notes: '圓拱背部覆滿數十根雙色放射狀尖刺，露出奶油色尖臉與黑亮鼻頭。',
+          glbName: 'taigi_22_tsiam-ui.glb'
+        }
+      ];
+
+      // =========================================================
+      // 2. 初始化 Three.js r128 場景、渲染器與燈光
+      // =========================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 2.35, 9.2);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.minDistance = 2.0;
+      controls.maxDistance = 15;
+      controls.maxPolarAngle = Math.PI * 0.65;
+      controls.minPolarAngle = Math.PI * 0.12;
+      controls.target.set(0, 0.85, 0);
+
+      // 博物館柔和三點光影
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe8e4d8, 0.92);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfffdf8, 1.15);
+      keyLight.position.set(5, 9, 6);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 28;
+      const d = 8.5;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.55);
+      rimLight.position.set(-5, 4, -5);
+      scene.add(rimLight);
+
+      // 透明陰影地面
+      const shadowGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(30, 30),
+        new THREE.ShadowMaterial({ opacity: 0.09 })
+      );
+      shadowGround.rotation.x = -Math.PI / 2;
+      shadowGround.position.y = -0.05;
+      shadowGround.receiveShadow = true;
+      scene.add(shadowGround);
+
+      // =========================================================
+      // 3. 風格化 Low-Poly 動物建構輔助函式與 22 隻動物模型生成器
+      // =========================================================
+      const matCache = {};
+      function getMat(hex, roughness = 0.55, metalness = 0.04) {
+        const key = `${hex}_${roughness}_${metalness}`;
+        if (!matCache[key]) {
+          matCache[key] = new THREE.MeshStandardMaterial({
+            color: hex,
+            roughness: roughness,
+            metalness: metalness,
+            flatShading: false
+          });
+        }
+        return matCache[key];
+      }
+
+      // 加上可愛黑亮眼睛 + 白色高光點
+      function addEyes(parent, xOffset, yPos, zPos, radius = 0.045, eyeHex = 0x1a1a1a) {
+        const eyeMat = getMat(eyeHex, 0.15, 0.1);
+        const glintMat = getMat(0xffffff, 0.1, 0.1);
+        [-1, 1].forEach((side) => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 12), eyeMat);
+          eye.position.set(side * xOffset, yPos, zPos);
+          parent.add(eye);
+
+          const glint = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.36, 8, 8), glintMat);
+          glint.position.set(side * xOffset + radius * 0.25, yPos + radius * 0.28, zPos + radius * 0.8);
+          parent.add(glint);
+        });
+      }
+
+      // 加上四肢小腳
+      function addFourLegs(parent, xSpan, zFront, zBack, legR, legH, mat) {
+        const positions = [
+          [-xSpan, legH / 2, zFront],
+          [xSpan, legH / 2, zFront],
+          [-xSpan, legH / 2, zBack],
+          [xSpan, legH / 2, zBack]
+        ];
+        positions.forEach(([x, y, z]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(legR, legR * 0.9, legH, 10), mat);
+          leg.position.set(x, y, z);
+          leg.castShadow = true;
+          parent.add(leg);
+        });
+      }
+
+      // ---------------------------------------------------------
+      // 建構全部 22 隻專屬 3D 動物雕塑
+      // ---------------------------------------------------------
+      function buildAnimalModel(id) {
+        const g = new THREE.Group();
+
+        switch (id) {
+          case 1: { // 01 兔仔 (thòo-á)
+            const white = getMat(0xfdfbf7, 0.6);
+            const pink = getMat(0xf4a4b4, 0.5);
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 16), white);
+            body.scale.set(0.95, 1.05, 1.25);
+            body.position.set(0, 0.44, -0.05);
+            body.castShadow = true;
+            g.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 16), white);
+            head.position.set(0, 0.78, 0.34);
+            head.castShadow = true;
+            g.add(head);
+
+            // 長耳朵 + 粉紅內耳
+            [-1, 1].forEach((s) => {
+              const earGrp = new THREE.Group();
+              earGrp.position.set(s * 0.13, 1.02, 0.28);
+              earGrp.rotation.z = -s * 0.12;
+              earGrp.rotation.x = -0.1;
+
+              const outerEar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.56, 12), white);
+              outerEar.scale.set(1, 1, 0.45);
+              outerEar.position.y = 0.28;
+              outerEar.castShadow = true;
+              earGrp.add(outerEar);
+
+              const innerEar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.44, 10), pink);
+              innerEar.scale.set(1, 1, 0.4);
+              innerEar.position.set(0, 0.27, 0.02);
+              earGrp.add(innerEar);
+
+              g.add(earGrp);
+            });
+
+            // 棉花糖圓尾
+            const tail = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), white);
+            tail.position.set(0, 0.38, -0.56);
+            g.add(tail);
+
+            // 粉紅鼻子與小腳
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), pink);
+            nose.position.set(0, 0.76, 0.65);
+            g.add(nose);
+
+            [-1, 1].forEach((s) => {
+              const paw = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), white);
+              paw.scale.set(0.9, 0.6, 1.5);
+              paw.position.set(s * 0.22, 0.08, 0.28);
+              g.add(paw);
+            });
+            addEyes(g, 0.15, 0.83, 0.58, 0.042);
+            break;
+          }
+
+          case 2: { // 02 龜 (ku)
+            const shellDark = getMat(0x2d3a28, 0.45);
+            const shellRim = getMat(0xd99b26, 0.5);
+            const skinOlive = getMat(0x4a5d32, 0.55);
+            const stripeYellow = getMat(0xfacc15, 0.45);
+
+            // 半球龜殼
+            const shell = new THREE.Mesh(
+              new THREE.SphereGeometry(0.55, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+              shellDark
+            );
+            shell.scale.set(0.95, 0.78, 1.25);
+            shell.position.set(0, 0.22, -0.05);
+            shell.castShadow = true;
+            g.add(shell);
+
+            // 龜殼背脊盾片凸起
+            for (let i = -1; i <= 1; i++) {
+              const scute = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.06, 6), shellDark);
+              scute.position.set(0, 0.63 - Math.abs(i) * 0.04, -0.05 + i * 0.24);
+              scute.rotation.x = i * 0.22;
+              g.add(scute);
+            }
+
+            // 黃色腹甲邊緣
+            const plastron = new THREE.Mesh(new THREE.CylinderGeometry(0.51, 0.48, 0.09, 18), shellRim);
+            plastron.scale.set(0.95, 1, 1.24);
+            plastron.position.set(0, 0.2, -0.05);
+            g.add(plastron);
+
+            // 向前伸出的頭頸與黃色條紋
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.38, 12), skinOlive);
+            neck.rotation.x = Math.PI * 0.35;
+            neck.position.set(0, 0.34, 0.62);
+            g.add(neck);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), skinOlive);
+            head.scale.set(0.9, 0.85, 1.25);
+            head.position.set(0, 0.45, 0.78);
+            head.castShadow = true;
+            g.add(head);
+
+            // 頭側黃紋
+            [-1, 1].forEach((s) => {
+              const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.26), stripeYellow);
+              stripe.position.set(s * 0.12, 0.45, 0.74);
+              g.add(stripe);
+            });
+
+            // 四隻粗壯龜腳
+            addFourLegs(g, 0.36, 0.32, -0.38, 0.1, 0.24, skinOlive);
+            addEyes(g, 0.09, 0.49, 0.88, 0.035);
+            break;
+          }
+
+          case 3: { // 03 鹿（鹿仔）(lo̍k-á)
+            const tan = getMat(0xc47d46, 0.55);
+            const cream = getMat(0xfdf6e7, 0.5);
+            const antlerMat = getMat(0x5c3d28, 0.6);
+
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.76, 14), tan);
+            body.rotation.x = Math.PI / 2;
+            body.position.set(0, 0.68, 0);
+            body.castShadow = true;
+            g.add(body);
+
+            // 背部乳白梅花斑點
+            [[-0.18, 0.78, 0.12], [0.18, 0.76, -0.05], [-0.16, 0.75, -0.18], [0.16, 0.8, 0.18]].forEach(([x, y, z]) => {
+              const spot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), cream);
+              spot.position.set(x, y, z);
+              g.add(spot);
+            });
+
+            // 細長脖頸與鹿頭
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.48, 12), tan);
+            neck.position.set(0, 0.96, 0.32);
+            neck.rotation.x = 0.22;
+            g.add(neck);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), tan);
+            head.scale.set(0.88, 0.9, 1.35);
+            head.position.set(0, 1.22, 0.46);
+            head.castShadow = true;
+            g.add(head);
+
+            // 鹿角與大耳朵
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), tan);
+              ear.scale.set(1.6, 0.5, 0.8);
+              ear.position.set(s * 0.22, 1.3, 0.38);
+              ear.rotation.z = s * 0.35;
+              g.add(ear);
+
+              const antler = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.34, 8), antlerMat);
+              antler.position.set(s * 0.09, 1.48, 0.4);
+              antler.rotation.z = -s * 0.25;
+              g.add(antler);
+
+              const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.16, 8), antlerMat);
+              branch.position.set(s * 0.15, 1.52, 0.45);
+              branch.rotation.x = 0.6;
+              g.add(branch);
+            });
+
+            addFourLegs(g, 0.14, 0.26, -0.26, 0.045, 0.56, tan);
+            addEyes(g, 0.12, 1.25, 0.58, 0.036);
+            break;
+          }
+
+          case 4: { // 04 烏熊 (oo-hîm)
+            const blackFur = getMat(0x232428, 0.65);
+            const whiteV = getMat(0xf8fafc, 0.45);
+            const snoutTan = getMat(0x8d6e53, 0.55);
+
+            // 坐立厚實黑熊身軀
+            const torso = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 16), blackFur);
+            torso.scale.set(1.05, 1.18, 0.95);
+            torso.position.set(0, 0.58, 0);
+            torso.castShadow = true;
+            g.add(torso);
+
+            // 招牌胸前白色 V 字新月紋
+            [-1, 1].forEach((s) => {
+              const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.06), whiteV);
+              vBar.position.set(s * 0.1, 0.72, 0.41);
+              vBar.rotation.z = s * 0.45;
+              vBar.rotation.x = -0.2;
+              g.add(vBar);
+            });
+
+            // 熊頭與圓耳
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 16), blackFur);
+            head.position.set(0, 1.15, 0.08);
+            head.castShadow = true;
+            g.add(head);
+
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), blackFur);
+              ear.position.set(s * 0.26, 1.4, 0.06);
+              g.add(ear);
+
+              // 前臂
+              const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.46, 10), blackFur);
+              arm.position.set(s * 0.42, 0.65, 0.16);
+              arm.rotation.z = s * 0.3;
+              arm.rotation.x = -0.35;
+              g.add(arm);
+
+              // 熊掌腳
+              const foot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), blackFur);
+              foot.scale.set(0.9, 0.6, 1.4);
+              foot.position.set(s * 0.25, 0.1, 0.25);
+              g.add(foot);
+            });
+
+            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), snoutTan);
+            muzzle.position.set(0, 1.1, 0.38);
+            g.add(muzzle);
+
+            addEyes(g, 0.14, 1.2, 0.36, 0.038);
+            break;
+          }
+
+          case 5: { // 05 膨鼠 (phòng-tshí) - 松鼠
+            const russet = getMat(0x9e532b, 0.6);
+            const belly = getMat(0xe7c39c, 0.55);
+            const nutMat = getMat(0x5c3a21, 0.5);
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 14), russet);
+            body.scale.set(0.95, 1.25, 0.95);
+            body.position.set(0, 0.42, 0.05);
+            body.castShadow = true;
+            g.add(body);
+
+            const chest = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), belly);
+            chest.position.set(0, 0.42, 0.18);
+            g.add(chest);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), russet);
+            head.position.set(0, 0.84, 0.14);
+            head.castShadow = true;
+            g.add(head);
+
+            // 超大蓬鬆捲曲尾巴 (三段球體堆疊)
+            const tail1 = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), russet);
+            tail1.position.set(0, 0.36, -0.32);
+            g.add(tail1);
+            const tail2 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), russet);
+            tail2.position.set(0, 0.68, -0.42);
+            tail2.castShadow = true;
+            g.add(tail2);
+            const tail3 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), belly);
+            tail3.position.set(0, 0.98, -0.32);
+            g.add(tail3);
+
+            // 手抱小橡實
+            const nut = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), nutMat);
+            nut.position.set(0, 0.55, 0.36);
+            g.add(nut);
+
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), russet);
+              ear.position.set(s * 0.15, 1.04, 0.1);
+              g.add(ear);
+            });
+            addEyes(g, 0.12, 0.88, 0.33, 0.036);
+            break;
+          }
+
+          case 6: { // 06 鴨（仔）(ah-á)
+            const white = getMat(0xffffff, 0.45);
+            const orange = getMat(0xf97316, 0.4);
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 18, 14), white);
+            body.scale.set(0.95, 0.82, 1.45);
+            body.position.set(0, 0.44, -0.05);
+            body.castShadow = true;
+            g.add(body);
+
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.42, 14), white);
+            neck.position.set(0, 0.78, 0.32);
+            neck.rotation.x = 0.15;
+            g.add(neck);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), white);
+            head.position.set(0, 1.02, 0.38);
+            head.castShadow = true;
+            g.add(head);
+
+            // 扁平橘色鴨嘴
+            const bill = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.24, 12), orange);
+            bill.rotation.x = Math.PI / 2;
+            bill.scale.set(1.1, 1, 0.42);
+            bill.position.set(0, 0.98, 0.62);
+            g.add(bill);
+
+            // 橘色雙腳
+            [-1, 1].forEach((s) => {
+              const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 8), orange);
+              leg.position.set(s * 0.14, 0.12, 0);
+              g.add(leg);
+              const web = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.18), orange);
+              web.position.set(s * 0.14, 0.02, 0.05);
+              g.add(web);
+            });
+            addEyes(g, 0.12, 1.06, 0.52, 0.034);
+            break;
+          }
+
+          case 7: { // 07 狗（仔）(káu-á)
+            const golden = getMat(0xd99b52, 0.55);
+            const earBrown = getMat(0x8c5327, 0.6);
+            const collarRed = getMat(0xdc2626, 0.4);
+
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.62, 16), golden);
+            torso.position.set(0, 0.42, -0.05);
+            torso.rotation.x = -0.18;
+            torso.castShadow = true;
+            g.add(torso);
+
+            const collar = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.035, 8, 20), collarRed);
+            collar.rotation.x = Math.PI / 2;
+            collar.position.set(0, 0.72, 0.02);
+            g.add(collar);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 14), golden);
+            head.position.set(0, 0.96, 0.08);
+            head.castShadow = true;
+            g.add(head);
+
+            const snout = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), golden);
+            snout.scale.set(0.95, 0.85, 1.3);
+            snout.position.set(0, 0.9, 0.34);
+            g.add(snout);
+
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), getMat(0x1e2022, 0.2));
+            nose.position.set(0, 0.94, 0.48);
+            g.add(nose);
+
+            // 垂耳與前腳
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.28, 0.16), earBrown);
+              ear.position.set(s * 0.26, 0.94, 0.04);
+              ear.rotation.z = s * 0.22;
+              g.add(ear);
+
+              const frontLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.44, 10), golden);
+              frontLeg.position.set(s * 0.15, 0.22, 0.18);
+              g.add(frontLeg);
+            });
+
+            // 翹尾巴
+            const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.34, 8), golden);
+            tail.position.set(0, 0.35, -0.38);
+            tail.rotation.x = -0.75;
+            g.add(tail);
+
+            addEyes(g, 0.12, 1.02, 0.31, 0.036);
+            break;
+          }
+
+          case 8: { // 08 雞（仔）(ke-á / kue-á)
+            const henGold = getMat(0xd48b3b, 0.55);
+            const combRed = getMat(0xdc2626, 0.45);
+            const beakYellow = getMat(0xfacc15, 0.4);
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 16), henGold);
+            body.scale.set(0.95, 0.95, 1.25);
+            body.position.set(0, 0.56, 0);
+            body.castShadow = true;
+            g.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), henGold);
+            head.position.set(0, 0.98, 0.28);
+            head.castShadow = true;
+            g.add(head);
+
+            // 紅雞冠 (三顆圓球排成冠狀)
+            [-0.06, 0.02, 0.1].forEach((zOff, idx) => {
+              const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.055 - idx * 0.006, 10, 10), combRed);
+              lobe.position.set(0, 1.2, 0.24 + zOff);
+              g.add(lobe);
+            });
+
+            // 黃色尖嘴與紅肉垂
+            const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 8), beakYellow);
+            beak.rotation.x = Math.PI / 2;
+            beak.position.set(0, 0.96, 0.53);
+            g.add(beak);
+
+            const wattle = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), combRed);
+            wattle.position.set(0, 0.87, 0.44);
+            g.add(wattle);
+
+            // 翹尾羽
+            const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 10), henGold);
+            tail.position.set(0, 0.82, -0.45);
+            tail.rotation.x = -0.55;
+            g.add(tail);
+
+            [-1, 1].forEach((s) => {
+              const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.26, 8), beakYellow);
+              leg.position.set(s * 0.13, 0.13, 0);
+              g.add(leg);
+            });
+            addEyes(g, 0.12, 1.02, 0.42, 0.032);
+            break;
+          }
+
+          case 9: { // 09 貓（仔）(niau-á)
+            const creamCat = getMat(0xf5efe6, 0.55);
+            const patchOrange = getMat(0xd97706, 0.55);
+            const patchDark = getMat(0x292524, 0.55);
+
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.62, 16), creamCat);
+            body.position.set(0, 0.36, 0);
+            body.castShadow = true;
+            g.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 14), creamCat);
+            head.scale.set(1.08, 0.95, 0.95);
+            head.position.set(0, 0.84, 0.04);
+            head.castShadow = true;
+            g.add(head);
+
+            // 三角貓耳 (左右雙色三花)
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 4), s === -1 ? patchOrange : patchDark);
+              ear.position.set(s * 0.18, 1.12, 0.04);
+              ear.rotation.z = -s * 0.2;
+              g.add(ear);
+            });
+
+            // 捲曲長貓尾
+            const tailCurve = new THREE.CatmullRomCurve3([
+              new THREE.Vector3(0, 0.15, -0.26),
+              new THREE.Vector3(0.18, 0.32, -0.45),
+              new THREE.Vector3(0.25, 0.65, -0.38),
+              new THREE.Vector3(0.12, 0.82, -0.28)
+            ]);
+            const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 16, 0.042, 8, false), patchDark);
+            g.add(tail);
+
+            addEyes(g, 0.12, 0.86, 0.28, 0.04, 0x15803d);
+            break;
+          }
+
+          case 10: { // 10 牛 (gû)
+            const oxDark = getMat(0x3b2f2f, 0.55);
+            const hornIvory = getMat(0xfef3c7, 0.35);
+            const snoutGray = getMat(0x9ca3af, 0.5);
+
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.95, 16), oxDark);
+            body.rotation.x = Math.PI / 2;
+            body.position.set(0, 0.68, 0);
+            body.castShadow = true;
+            g.add(body);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 0.42), oxDark);
+            head.position.set(0, 0.84, 0.56);
+            head.castShadow = true;
+            g.add(head);
+
+            const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.16), snoutGray);
+            muzzle.position.set(0, 0.74, 0.78);
+            g.add(muzzle);
+
+            // 彎月牛角
+            [-1, 1].forEach((s) => {
+              const horn = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.34, 10), hornIvory);
+              horn.position.set(s * 0.26, 1.08, 0.52);
+              horn.rotation.z = -s * 0.85;
+              horn.rotation.x = 0.25;
+              g.add(horn);
+            });
+
+            addFourLegs(g, 0.22, 0.32, -0.32, 0.075, 0.48, oxDark);
+            addEyes(g, 0.16, 0.9, 0.72, 0.036);
+            break;
+          }
+
+          case 11: { // 11 粉鳥（仔）(hún-tsiáu-á) - 鴿子
+            const doveGray = getMat(0x7c8594, 0.5);
+            const neckIridescent = getMat(0x2e6f65, 0.35);
+            const wingDark = getMat(0x374151, 0.55);
+            const pinkFoot = getMat(0xf472b6, 0.45);
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 14), doveGray);
+            body.scale.set(0.9, 0.95, 1.35);
+            body.position.set(0, 0.52, 0);
+            body.castShadow = true;
+            g.add(body);
+
+            // 虹彩綠頸部
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.28, 14), neckIridescent);
+            neck.position.set(0, 0.82, 0.22);
+            g.add(neck);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), doveGray);
+            head.position.set(0, 1.0, 0.26);
+            g.add(head);
+
+            // 白色鼻蠟與小喙
+            const cere = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), getMat(0xffffff, 0.4));
+            cere.position.set(0, 1.0, 0.41);
+            g.add(cere);
+
+            const beak = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 8), wingDark);
+            beak.rotation.x = Math.PI / 2;
+            beak.position.set(0, 0.98, 0.47);
+            g.add(beak);
+
+            // 深色翅斑與尾羽
+            [-1, 1].forEach((s) => {
+              const wing = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), wingDark);
+              wing.scale.set(0.3, 0.7, 1.4);
+              wing.position.set(s * 0.28, 0.54, -0.05);
+              g.add(wing);
+
+              const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.24, 8), pinkFoot);
+              leg.position.set(s * 0.1, 0.12, 0.02);
+              g.add(leg);
+            });
+            addEyes(g, 0.1, 1.03, 0.34, 0.028, 0xd97706);
+            break;
+          }
+
+          case 12: { // 12 豬（仔）(ti / tu)
+            const pigPink = getMat(0xf7a8b8, 0.5);
+            const snoutPink = getMat(0xec708a, 0.45);
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.44, 18, 16), pigPink);
+            body.scale.set(1.0, 0.92, 1.35);
+            body.position.set(0, 0.52, -0.04);
+            body.castShadow = true;
+            g.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), pigPink);
+            head.position.set(0, 0.62, 0.48);
+            head.castShadow = true;
+            g.add(head);
+
+            // 扁平圓柱豬鼻
+            const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.12, 14), snoutPink);
+            snout.rotation.x = Math.PI / 2;
+            snout.position.set(0, 0.58, 0.79);
+            g.add(snout);
+
+            // 兩個鼻孔
+            [-0.04, 0.04].forEach((nx) => {
+              const hole = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), getMat(0x4c1d24, 0.4));
+              hole.position.set(nx, 0.58, 0.85);
+              g.add(hole);
+            });
+
+            // 前傾豬耳
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.05), pigPink);
+              ear.position.set(s * 0.22, 0.88, 0.48);
+              ear.rotation.x = 0.55;
+              ear.rotation.z = -s * 0.3;
+              g.add(ear);
+            });
+
+            // 捲捲小尾巴
+            const tail = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 8, 16), snoutPink);
+            tail.position.set(0, 0.62, -0.64);
+            g.add(tail);
+
+            addFourLegs(g, 0.22, 0.26, -0.3, 0.075, 0.28, pigPink);
+            addEyes(g, 0.14, 0.7, 0.72, 0.034);
+            break;
+          }
+
+          case 13: { // 13 蛇 (tsuâ)
+            const snakeGreen = getMat(0x4d7c0f, 0.42);
+            const snakeGold = getMat(0xeab308, 0.42);
+            const tongueRed = getMat(0xef4444, 0.3);
+
+            // S 形盤繞蛇身
+            const curve = new THREE.CatmullRomCurve3([
+              new THREE.Vector3(-0.35, 0.08, -0.45),
+              new THREE.Vector3(0.38, 0.09, -0.25),
+              new THREE.Vector3(-0.35, 0.11, 0.05),
+              new THREE.Vector3(0.3, 0.16, 0.32),
+              new THREE.Vector3(0.0, 0.48, 0.45),
+              new THREE.Vector3(0.0, 0.78, 0.55)
+            ]);
+            const bodyTube = new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 0.085, 12, false), snakeGreen);
+            bodyTube.castShadow = true;
+            g.add(bodyTube);
+
+            // 蛇背金色斑節
+            for (let i = 1; i < 12; i++) {
+              const pt = curve.getPoint(i / 13);
+              const ring = new THREE.Mesh(new THREE.SphereGeometry(0.092, 10, 10), snakeGold);
+              ring.position.copy(pt);
+              g.add(ring);
+            }
+
+            // 昂起蛇頭與紅信子
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), snakeGreen);
+            head.scale.set(1.1, 0.75, 1.45);
+            head.position.set(0, 0.82, 0.62);
+            g.add(head);
+
+            const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.22), tongueRed);
+            tongue.position.set(0, 0.8, 0.84);
+            g.add(tongue);
+
+            addEyes(g, 0.09, 0.86, 0.7, 0.03, 0xfacc15);
+            break;
+          }
+
+          case 14: { // 14 羊（仔）(iûnn)
+            const woolWhite = getMat(0xfaf8f5, 0.75);
+            const faceDark = getMat(0x374151, 0.55);
+            const hornBeige = getMat(0xd6c7b2, 0.45);
+
+            // 雲朵般蓬鬆羊毛球體群
+            const puffs = [
+              [0, 0.58, 0, 0.44],
+              [-0.22, 0.62, 0.16, 0.26],
+              [0.22, 0.62, 0.16, 0.26],
+              [-0.22, 0.6, -0.18, 0.26],
+              [0.22, 0.6, -0.18, 0.26],
+              [0, 0.76, -0.05, 0.28],
+              [0, 0.55, -0.34, 0.25]
+            ];
+            puffs.forEach(([x, y, z, r]) => {
+              const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), woolWhite);
+              puff.position.set(x, y, z);
+              puff.castShadow = true;
+              g.add(puff);
+            });
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), faceDark);
+            head.scale.set(0.9, 1.0, 1.25);
+            head.position.set(0, 0.76, 0.44);
+            g.add(head);
+
+            const crownWool = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), woolWhite);
+            crownWool.position.set(0, 0.94, 0.38);
+            g.add(crownWool);
+
+            [-1, 1].forEach((s) => {
+              const horn = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.032, 8, 14, Math.PI * 1.2), hornBeige);
+              horn.position.set(s * 0.18, 0.85, 0.38);
+              horn.rotation.y = Math.PI / 2;
+              g.add(horn);
+            });
+
+            addFourLegs(g, 0.2, 0.22, -0.24, 0.055, 0.36, faceDark);
+            addEyes(g, 0.12, 0.8, 0.62, 0.034);
+            break;
+          }
+
+          case 15: { // 15 猴子 (kâu)
+            const furBrown = getMat(0x7c5838, 0.65);
+            const peachFace = getMat(0xf3c6a5, 0.5);
+
+            const torso = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), furBrown);
+            torso.scale.set(0.95, 1.22, 0.9);
+            torso.position.set(0, 0.42, 0);
+            torso.castShadow = true;
+            g.add(torso);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 14), furBrown);
+            head.position.set(0, 0.9, 0.06);
+            head.castShadow = true;
+            g.add(head);
+
+            const faceMask = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), peachFace);
+            faceMask.scale.set(1.0, 0.95, 0.7);
+            faceMask.position.set(0, 0.88, 0.2);
+            g.add(faceMask);
+
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 12), peachFace);
+              ear.rotation.x = Math.PI / 2;
+              ear.position.set(s * 0.28, 0.92, 0.04);
+              g.add(ear);
+
+              const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.44, 8), furBrown);
+              arm.position.set(s * 0.26, 0.36, 0.16);
+              arm.rotation.x = -0.25;
+              g.add(arm);
+            });
+
+            // 靈活長猴尾
+            const tailCurve = new THREE.CatmullRomCurve3([
+              new THREE.Vector3(0, 0.2, -0.25),
+              new THREE.Vector3(-0.22, 0.45, -0.42),
+              new THREE.Vector3(-0.1, 0.85, -0.45),
+              new THREE.Vector3(0.15, 1.05, -0.35)
+            ]);
+            const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 18, 0.035, 8, false), furBrown);
+            g.add(tail);
+
+            addEyes(g, 0.09, 0.93, 0.31, 0.034);
+            break;
+          }
+
+          case 16: { // 16 長頷鹿 (tn̂g-ām-lo̍k / kî-lîn-lo̍k) - 長頸鹿
+            const girGold = getMat(0xf5b841, 0.55);
+            const spotBrown = getMat(0x7c3f1d, 0.55);
+
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.65, 14), girGold);
+            body.rotation.x = Math.PI / 2;
+            body.position.set(0, 0.62, -0.05);
+            body.castShadow = true;
+            g.add(body);
+
+            // 超長脖頸
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, 0.88, 12), girGold);
+            neck.position.set(0, 1.12, 0.24);
+            neck.rotation.x = 0.12;
+            neck.castShadow = true;
+            g.add(neck);
+
+            // 脖頸與身體褐色斑塊
+            [[0.12, 1.0, 0.28], [-0.1, 1.25, 0.31], [0.18, 0.68, 0.05], [-0.18, 0.65, -0.15]].forEach(([x, y, z]) => {
+              const patch = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), spotBrown);
+              patch.position.set(x, y, z);
+              g.add(patch);
+            });
+
+            // 棕色鬃毛條
+            const mane = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.78, 0.07), spotBrown);
+            mane.position.set(0, 1.14, 0.14);
+            mane.rotation.x = 0.12;
+            g.add(mane);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), girGold);
+            head.scale.set(0.85, 0.85, 1.45);
+            head.position.set(0, 1.58, 0.36);
+            g.add(head);
+
+            // 頭頂一對小皮角 (Ossicones)
+            [-1, 1].forEach((s) => {
+              const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.14, 8), spotBrown);
+              horn.position.set(s * 0.06, 1.72, 0.32);
+              g.add(horn);
+            });
+
+            addFourLegs(g, 0.14, 0.2, -0.24, 0.04, 0.54, girGold);
+            addEyes(g, 0.09, 1.6, 0.46, 0.03);
+            break;
+          }
+
+          case 17: { // 17 待鵝（企鵝）(khiā-gô)
+            const penBlack = getMat(0x1f242d, 0.45);
+            const penWhite = getMat(0xffffff, 0.45);
+            const penOrange = getMat(0xf97316, 0.4);
+
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.88, 18), penBlack);
+            torso.position.set(0, 0.52, 0);
+            torso.castShadow = true;
+            g.add(torso);
+
+            const belly = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.8, 16), penWhite);
+            belly.position.set(0, 0.5, 0.07);
+            g.add(belly);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 14), penBlack);
+            head.position.set(0, 1.04, 0.02);
+            head.castShadow = true;
+            g.add(head);
+
+            // 白色臉頰斑 (還原簡報中可愛的帽帶企鵝)
+            const faceWhite = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), penWhite);
+            faceWhite.position.set(0, 1.0, 0.08);
+            g.add(faceWhite);
+
+            const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 8), penOrange);
+            beak.rotation.x = Math.PI / 2;
+            beak.position.set(0, 1.01, 0.32);
+            g.add(beak);
+
+            // 雙鰭與橘色腳掌
+            [-1, 1].forEach((s) => {
+              const flipper = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.16), penBlack);
+              flipper.position.set(s * 0.36, 0.58, 0);
+              flipper.rotation.z = -s * 0.38;
+              g.add(flipper);
+
+              const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.22), penOrange);
+              foot.position.set(s * 0.14, 0.03, 0.08);
+              g.add(foot);
+            });
+            addEyes(g, 0.1, 1.06, 0.25, 0.034, 0x991b1b);
+            break;
+          }
+
+          case 18: { // 18 斑馬 (pan-bé / hue-tiâu-bé)
+            const zebraWhite = getMat(0xf8fafc, 0.5);
+            const zebraBlack = getMat(0x18181b, 0.5);
+
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.85, 16), zebraWhite);
+            body.rotation.x = Math.PI / 2;
+            body.position.set(0, 0.68, 0);
+            body.castShadow = true;
+            g.add(body);
+
+            // 身體黑色條紋環
+            [-0.24, -0.06, 0.12, 0.28].forEach((zPos) => {
+              const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.295, 0.295, 0.055, 16), zebraBlack);
+              stripe.rotation.x = Math.PI / 2;
+              stripe.position.set(0, 0.68, zPos);
+              g.add(stripe);
+            });
+
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.48, 14), zebraWhite);
+            neck.position.set(0, 0.98, 0.36);
+            neck.rotation.x = 0.25;
+            g.add(neck);
+
+            // 頸部條紋與直立鬃毛
+            [0.88, 1.04].forEach((yPos, idx) => {
+              const nStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.17 - idx * 0.02, 0.18 - idx * 0.02, 0.045, 14), zebraBlack);
+              nStripe.position.set(0, yPos, 0.33 + idx * 0.04);
+              nStripe.rotation.x = 0.25;
+              g.add(nStripe);
+            });
+
+            const mane = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.46, 0.1), zebraBlack);
+            mane.position.set(0, 1.02, 0.22);
+            mane.rotation.x = 0.25;
+            g.add(mane);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), zebraWhite);
+            head.scale.set(0.85, 0.9, 1.45);
+            head.position.set(0, 1.24, 0.52);
+            g.add(head);
+
+            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), zebraBlack);
+            muzzle.position.set(0, 1.18, 0.72);
+            g.add(muzzle);
+
+            addFourLegs(g, 0.16, 0.28, -0.28, 0.052, 0.54, zebraWhite);
+            addEyes(g, 0.12, 1.28, 0.62, 0.034);
+            break;
+          }
+
+          case 19: { // 19 番鼠 (huan-tshí / huan-tshú) - 天竺鼠
+            const creamFur = getMat(0xfef3c7, 0.6);
+            const caramelFur = getMat(0xd97706, 0.6);
+            const pinkEar = getMat(0xf4a4b4, 0.5);
+
+            // 圓滾滾無長尾天竺鼠體型
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 16), creamFur);
+            body.scale.set(0.95, 0.85, 1.45);
+            body.position.set(0, 0.38, 0);
+            body.castShadow = true;
+            g.add(body);
+
+            // 焦糖色斑塊覆蓋頭部與背部
+            const saddle = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 14), caramelFur);
+            saddle.scale.set(0.98, 0.86, 0.85);
+            saddle.position.set(0, 0.41, 0.22);
+            g.add(saddle);
+
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 12), pinkEar);
+              ear.rotation.x = Math.PI / 2;
+              ear.position.set(s * 0.24, 0.64, 0.36);
+              g.add(ear);
+            });
+
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), pinkEar);
+            nose.position.set(0, 0.42, 0.61);
+            g.add(nose);
+
+            addEyes(g, 0.18, 0.5, 0.48, 0.042);
+            break;
+          }
+
+          case 20: { // 20 水獺 (tsuí-thuah)
+            const otterDark = getMat(0x5c4033, 0.48);
+            const throatCream = getMat(0xe7d3b8, 0.5);
+
+            // 流線型修長身軀
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.92, 16), otterDark);
+            body.rotation.x = Math.PI * 0.42;
+            body.position.set(0, 0.46, 0);
+            body.castShadow = true;
+            g.add(body);
+
+            const belly = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.72, 14), throatCream);
+            belly.rotation.x = Math.PI * 0.42;
+            belly.position.set(0, 0.44, 0.12);
+            g.add(belly);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), otterDark);
+            head.scale.set(1.05, 0.88, 1.15);
+            head.position.set(0, 0.72, 0.48);
+            head.castShadow = true;
+            g.add(head);
+
+            // 粗壯漸細泳尾
+            const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 12), otterDark);
+            tail.rotation.x = -Math.PI * 0.46;
+            tail.position.set(0, 0.24, -0.66);
+            g.add(tail);
+
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), otterDark);
+              ear.position.set(s * 0.2, 0.82, 0.42);
+              g.add(ear);
+            });
+            addFourLegs(g, 0.2, 0.26, -0.26, 0.06, 0.22, otterDark);
+            addEyes(g, 0.12, 0.76, 0.68, 0.036);
+            break;
+          }
+
+          case 21: { // 21 洗熊 (sé-hîm / sé-tshiú-hîm) - 浣熊
+            const racGray = getMat(0x78716c, 0.65);
+            const maskBlack = getMat(0x1c1917, 0.5);
+            const trimWhite = getMat(0xfafaf9, 0.5);
+
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 18, 16), racGray);
+            body.scale.set(1.0, 0.95, 1.3);
+            body.position.set(0, 0.48, -0.05);
+            body.castShadow = true;
+            g.add(body);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 14), racGray);
+            head.scale.set(1.12, 0.92, 1.0);
+            head.position.set(0, 0.68, 0.42);
+            head.castShadow = true;
+            g.add(head);
+
+            // 白色吻部與招牌黑色強盜眼罩
+            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), trimWhite);
+            muzzle.position.set(0, 0.62, 0.68);
+            g.add(muzzle);
+
+            const mask = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.13, 0.12), maskBlack);
+            mask.position.set(0, 0.72, 0.62);
+            g.add(mask);
+
+            // 環紋蓬鬆大尾巴
+            for (let i = 0; i < 5; i++) {
+              const segMat = i % 2 === 0 ? racGray : maskBlack;
+              const seg = new THREE.Mesh(new THREE.SphereGeometry(0.16 - i * 0.012, 12, 12), segMat);
+              seg.position.set(0, 0.45 + i * 0.06, -0.52 - i * 0.11);
+              g.add(seg);
+            }
+
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 8), trimWhite);
+              ear.position.set(s * 0.2, 0.94, 0.4);
+              g.add(ear);
+            });
+            addFourLegs(g, 0.2, 0.24, -0.28, 0.065, 0.28, maskBlack);
+            addEyes(g, 0.12, 0.72, 0.68, 0.035);
+            break;
+          }
+
+          case 22: { // 22 刺蝟 (tsiam-uī)
+            const spineBrown = getMat(0x5c4033, 0.6);
+            const spineTip = getMat(0xfef3c7, 0.5);
+            const faceCream = getMat(0xf5e6d3, 0.55);
+
+            // 圓拱形刺蝟背部
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 16), spineBrown);
+            dome.scale.set(1.0, 0.88, 1.22);
+            dome.position.set(0, 0.42, -0.06);
+            dome.castShadow = true;
+            g.add(dome);
+
+            // 放射狀雙色尖刺 (利用黃金螺旋分佈於背甲)
+            const spineCount = 54;
+            for (let i = 0; i < spineCount; i++) {
+              const yNorm = 0.15 + (i / spineCount) * 0.82;
+              const radius = Math.sqrt(Math.max(0, 1 - yNorm * yNorm));
+              const theta = i * 2.39996;
+              const x = Math.cos(theta) * radius * 0.44;
+              const z = Math.sin(theta) * radius * 0.52 - 0.08;
+              // 避開正前方臉部區域
+              if (z > 0.26 && yNorm < 0.65) continue;
+
+              const spike = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.22, 6), i % 2 === 0 ? spineTip : spineBrown);
+              spike.position.set(x, 0.42 + yNorm * 0.38, z);
+              spike.lookAt(x * 2.2, 0.42 + yNorm * 1.1, z * 2.2);
+              spike.rotateX(Math.PI / 2);
+              g.add(spike);
+            }
+
+            // 露出奶油色可愛尖臉
+            const face = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.46, 16), faceCream);
+            face.rotation.x = Math.PI / 2;
+            face.position.set(0, 0.34, 0.48);
+            g.add(face);
+
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), getMat(0x1e2022, 0.25));
+            nose.position.set(0, 0.34, 0.72);
+            g.add(nose);
+
+            addFourLegs(g, 0.2, 0.22, -0.22, 0.055, 0.16, faceCream);
+            addEyes(g, 0.12, 0.42, 0.54, 0.036);
+            break;
+          }
+        }
+
+        // 自動正規化尺寸並對齊底部至 y = 0 展台平面
+        const box = new THREE.Box3().setFromObject(g);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const targetSize = 1.45;
+        const scaleFactor = targetSize / (maxDim || 1);
+        g.scale.setScalar(scaleFactor);
+
+        // 重新計算縮放後的邊界盒並置中底部
+        const scaledBox = new THREE.Box3().setFromObject(g);
+        const center = new THREE.Vector3();
+        scaledBox.getCenter(center);
+        g.position.set(-center.x, -scaledBox.min.y, -center.z);
+
+        // 包裝成標準根群組確保旋轉中心精準在 (0, 0, 0)
+        const wrapper = new THREE.Group();
+        wrapper.add(g);
+        return wrapper;
+      }
+
+      // 極簡博物館底座圓盤
+      function createPedestal(accentHex) {
+        const grp = new THREE.Group();
+        const disc = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.68, 0.74, 0.07, 48),
+          new THREE.MeshStandardMaterial({ color: 0xfdfcf9, roughness: 0.4, metalness: 0.05 })
+        );
+        disc.position.y = -0.035;
+        disc.receiveShadow = true;
+        grp.add(disc);
+
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.66, 0.69, 48),
+          new THREE.MeshBasicMaterial({ color: accentHex, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.002;
+        grp.add(ring);
+
+        return grp;
+      }
+
+      // =========================================================
+      // 4. 建立全部 22 隻動物展台並配置環形陳列舞台
+      // =========================================================
+      const carouselRoot = new THREE.Group();
+      scene.add(carouselRoot);
+
+      const animalSlots = [];   // 包含底座 + 動物 + 點擊碰撞盒
+      const animalMeshes = [];  // 純動物群組 (供 .GLB 匯出)
+      const CAROUSEL_RADIUS = 5.4;
+
+      ANIMALS.forEach((animal, idx) => {
+        const slot = new THREE.Group();
+        const pedestal = createPedestal(animal.unitColor);
+        slot.add(pedestal);
+
+        const model = buildAnimalModel(animal.id);
+        model.name = animal.glbName.replace('.glb', '');
+        slot.add(model);
+
+        // 隱形點擊感應圓柱
+        const hitMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.68, 0.68, 1.65, 12),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.position.y = 0.8;
+        hitMesh.userData.animalIndex = idx;
+        slot.add(hitMesh);
+
+        carouselRoot.add(slot);
+        animalSlots.push(slot);
+        animalMeshes.push(model);
+      });
+
+      // 依目前篩選條件重新排列環形展示位置
+      let activeFilter = 'all';
+      let visibleIndices = ANIMALS.map((_, i) => i);
+      let carouselAngle = 0;
+      let targetCarouselAngle = 0;
+
+      function layoutCarousel(unitFilter) {
+        activeFilter = unitFilter;
+        visibleIndices = [];
+        ANIMALS.forEach((a, i) => {
+          const match = (unitFilter === 'all' || a.unit === unitFilter);
+          animalSlots[i].visible = match;
+          if (match) visibleIndices.push(i);
+        });
+
+        const count = visibleIndices.length;
+        const radius = count <= 4 ? 2.5 : (count <= 8 ? 3.6 : CAROUSEL_RADIUS);
+
+        visibleIndices.forEach((animalIdx, orderIdx) => {
+          // 讓第一隻正對前方 (+Z 方向: angle = 0 -> x = sin(0)*R, z = cos(0)*R)
+          const theta = (orderIdx / count) * Math.PI * 2;
+          const slot = animalSlots[animalIdx];
+          slot.userData.targetPos = new THREE.Vector3(
+            Math.sin(theta) * radius,
+            0,
+            Math.cos(theta) * radius
+          );
+          slot.userData.baseTheta = theta;
+        });
+
+        carouselAngle = 0;
+        targetCarouselAngle = 0;
+        updateFrontFocusCaption();
+      }
+
+      // 計算目前最靠近鏡頭前方的動物並更新中央標題
+      function updateFrontFocusCaption() {
+        if (currentMode !== 'overview' || visibleIndices.length === 0) return;
+        let bestIdx = visibleIndices[0];
+        let maxZ = -Infinity;
+
+        visibleIndices.forEach((idx) => {
+          const worldPos = new THREE.Vector3();
+          animalSlots[idx].getWorldPosition(worldPos);
+          if (worldPos.z > maxZ) {
+            maxZ = worldPos.z;
+            bestIdx = idx;
+          }
+        });
+
+        const item = ANIMALS[bestIdx];
+        const titleEl = document.getElementById('center-focus-title');
+        const hanziText = hideHanzi ? '？？？' : item.hanzi;
+        const tailoText = hideTailo ? '••••••' : item.tailo;
+        titleEl.innerHTML = `${item.code}. ${hanziText} <span class="font-mono text-xs sm:text-sm font-normal text-[#2A7B76]">(${tailoText})</span>`;
+      }
+
+      // =========================================================
+      // 5. 動態建立 UI：22格矩陣 + 底部縮圖列 + 測驗模式
+      // =========================================================
+      let hideHanzi = false;
+      let hideTailo = false;
+
+      function renderUILists() {
+        // 1. 左側 22 格標本矩陣
+        const matrixEl = document.getElementById('specimen-matrix');
+        matrixEl.innerHTML = ANIMALS.map((a, idx) => `
+          <button data-idx="${idx}"
+            style="background-color: ${a.unitColor}18; border-color: ${a.unitColor}55; color: #1E2022;"
+            class="matrix-cell aspect-square rounded-md border text-[10px] font-mono font-semibold flex items-center justify-center hover:scale-110 transition-transform">
+            ${a.code}
+          </button>
+        `).join('');
+
+        matrixEl.querySelectorAll('.matrix-cell').forEach((btn) => {
+          const idx = parseInt(btn.dataset.idx, 10);
+          btn.addEventListener('mouseenter', () => {
+            const a = ANIMALS[idx];
+            const h = hideHanzi ? '？？？' : a.hanzi;
+            const t = hideTailo ? '••••••' : a.tailo;
+            document.getElementById('matrix-hover-label').textContent = `#${a.code} ${h} (${t})`;
+          });
+          btn.addEventListener('click', () => enterInspectMode(idx));
+        });
+
+        // 2. 底部 22 隻動物橫向縮圖列
+        const stripEl = document.getElementById('thumbnail-strip');
+        stripEl.innerHTML = ANIMALS.map((a, idx) => {
+          const match = (activeFilter === 'all' || a.unit === activeFilter);
+          if (!match) return '';
+          return `
+            <button data-idx="${idx}" class="thumb-card museum-card rounded-xl px-3 py-2 flex items-center gap-2.5 text-left shrink-0 min-w-[146px]">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${a.unitColor}"></span>
+              <div class="min-w-0">
+                <div class="text-[9px] font-mono text-[#989A94]">#${a.code} · ${a.mandarin}</div>
+                <div class="text-xs font-serif-tc font-bold text-[#1E2022] truncate ${hideHanzi ? 'quiz-blur' : ''}">${a.hanzi}</div>
+                <div class="text-[10px] font-mono text-[#2A7B76] truncate ${hideTailo ? 'quiz-blur' : ''}">${a.tailo}</div>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        stripEl.querySelectorAll('.thumb-card').forEach((card) => {
+          card.addEventListener('click', () => {
+            enterInspectMode(parseInt(card.dataset.idx, 10));
+          });
+        });
+      }
+
+      // =========================================================
+      // 6. 總覽模式 vs 單品 360° 特寫檢視模式切換
+      // =========================================================
+      let currentMode = 'overview'; // 'overview' | 'inspect'
+      let selectedIdx = 0;
+      let hoveredIdx = -1;
+
+      const targetCamPos = new THREE.Vector3(0, 2.35, 9.2);
+      const targetControlsCenter = new THREE.Vector3(0, 0.85, 0);
+      let isCameraLerping = false;
+
+      function updateInspectPanel(idx) {
+        selectedIdx = idx;
+        const a = ANIMALS[idx];
+        document.getElementById('insp-unit-dot').style.backgroundColor = a.unitColor;
+        document.getElementById('insp-no').textContent = `No. ${a.code} / 22`;
+
+        const hanziEl = document.getElementById('insp-hanzi');
+        const tailoEl = document.getElementById('insp-tailo');
+        const revealBtn = document.getElementById('btn-inspect-reveal');
+
+        hanziEl.textContent = a.hanzi;
+        tailoEl.textContent = a.tailo;
+        hanziEl.classList.toggle('quiz-blur', hideHanzi);
+        tailoEl.classList.toggle('quiz-blur', hideTailo);
+        revealBtn.classList.toggle('hidden', !(hideHanzi || hideTailo));
+
+        document.getElementById('insp-mandarin').textContent = `華語：${a.mandarin}`;
+        document.getElementById('insp-unit').textContent = a.unitLabel;
+        document.getElementById('insp-lesson').textContent = a.lesson;
+        document.getElementById('insp-notes').textContent = a.notes;
+        document.getElementById('btn-export-label').textContent = `匯出「${a.hanzi.split('（')[0]}」.GLB`;
+      }
+
+      function enterInspectMode(idx) {
+        currentMode = 'inspect';
+        updateInspectPanel(idx);
+
+        // 隱藏總覽儀表板，展開右側特寫卡片
+        document.getElementById('overview-left').classList.add('panel-hidden-left');
+        document.getElementById('overview-right').classList.add('panel-hidden-right');
+        document.getElementById('overview-caption').classList.add('panel-hidden-bottom');
+        document.getElementById('overview-bottom-strip').classList.add('panel-hidden-bottom');
+
+        document.getElementById('inspect-card').classList.remove('panel-hidden-right');
+        document.getElementById('inspect-hint').classList.remove('panel-hidden-bottom');
+
+        // 僅顯示選中的動物並移至舞台原點
+        carouselRoot.rotation.y = 0;
+        animalSlots.forEach((slot, i) => {
+          slot.visible = (i === idx);
+          if (i === idx) {
+            slot.position.set(0, 0, 0);
+          }
+        });
+
+        const isMobile = window.innerWidth < 640;
+        const offsetX = isMobile ? 0 : 0.65;
+        targetCamPos.set(offsetX, 1.35, isMobile ? 4.2 : 3.6);
+        targetControlsCenter.set(offsetX, isMobile ? 0.35 : 0.72, 0);
+        isCameraLerping = true;
+      }
+
+      function returnToOverview() {
+        currentMode = 'overview';
+
+        document.getElementById('overview-left').classList.remove('panel-hidden-left');
+        document.getElementById('overview-right').classList.remove('panel-hidden-right');
+        document.getElementById('overview-caption').classList.remove('panel-hidden-bottom');
+        document.getElementById('overview-bottom-strip').classList.remove('panel-hidden-bottom');
+
+        document.getElementById('inspect-card').classList.add('panel-hidden-right');
+        document.getElementById('inspect-hint').classList.add('panel-hidden-bottom');
+
+        layoutCarousel(activeFilter);
+        targetCamPos.set(0, 2.35, 9.2);
+        targetControlsCenter.set(0, 0.85, 0);
+        isCameraLerping = true;
+      }
+
+      // =========================================================
+      // 7. 滑鼠/觸控互動：展櫃旋轉 + Raycaster 點擊檢視
+      // =========================================================
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let isPointerDown = false;
+      let downPos = { x: 0, y: 0 };
+      let lastDragX = 0;
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        isPointerDown = true;
+        downPos = { x: e.clientX, y: e.clientY };
+        lastDragX = e.clientX;
+        isCameraLerping = false;
+      });
+
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        // 總覽模式下水平拖曳直接旋轉展櫃轉盤
+        if (isPointerDown && currentMode === 'overview') {
+          const dx = e.clientX - lastDragX;
+          lastDragX = e.clientX;
+          targetCarouselAngle += dx * 0.0075;
+        }
+
+        // Hover 偵測
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const visibleSlots = animalSlots.filter(s => s.visible);
+        const hits = raycaster.intersectObjects(visibleSlots, true);
+
+        let found = -1;
+        if (hits.length > 0) {
+          let obj = hits[0].object;
+          while (obj && obj.userData.animalIndex === undefined) obj = obj.parent;
+          if (obj) found = obj.userData.animalIndex;
+        }
+
+        if (found !== hoveredIdx) {
+          hoveredIdx = found;
+          const pillEl = document.getElementById('hover-pill');
+          if (hoveredIdx !== -1 && currentMode === 'overview') {
+            container.style.cursor = 'pointer';
+            const a = ANIMALS[hoveredIdx];
+            const h = hideHanzi ? '？？？' : a.hanzi;
+            const t = hideTailo ? '••••••' : a.tailo;
+            pillEl.textContent = `#${a.code} ${h} (${t}) · 點擊檢視 3D`;
+          } else {
+            container.style.cursor = isPointerDown ? 'grabbing' : 'grab';
+            pillEl.textContent = '拖曳旋轉展櫃 · 點擊任意 3D 動物進入檢視';
+          }
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!isPointerDown) return;
+        isPointerDown = false;
+
+        const moveDist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        if (moveDist > 6 || currentMode !== 'overview') return;
+
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const visibleSlots = animalSlots.filter(s => s.visible);
+        const hits = raycaster.intersectObjects(visibleSlots, true);
+        if (hits.length > 0) {
+          let obj = hits[0].object;
+          while (obj && obj.userData.animalIndex === undefined) obj = obj.parent;
+          if (obj && obj.userData.animalIndex !== undefined) {
+            enterInspectMode(obj.userData.animalIndex);
+          }
+        }
+      });
+
+      // =========================================================
+      // 8. 控制按鈕、分類篩選、測驗開關與 .GLB 匯出
+      // =========================================================
+      // 頂部單元篩選按鈕
+      document.querySelectorAll('.filter-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const unit = btn.dataset.unit;
+          document.querySelectorAll('.filter-pill').forEach((p) => {
+            const isSel = p.dataset.unit === unit;
+            p.className = isSel
+              ? 'filter-pill active px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all bg-[#1E2022] text-white shadow-sm'
+              : 'filter-pill px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all bg-white/80 hover:bg-white text-[#6E7175] hairline-all';
+          });
+          if (currentMode === 'inspect') returnToOverview();
+          layoutCarousel(unit);
+          renderUILists();
+        });
+      });
+
+      // 右側進度條快捷篩選
+      document.querySelectorAll('.progress-unit-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const unit = btn.dataset.unit;
+          const targetPill = document.querySelector(`.filter-pill[data-unit="${unit}"]`);
+          if (targetPill) targetPill.click();
+        });
+      });
+
+      // 展台左右旋轉按鈕
+      document.getElementById('carousel-prev').addEventListener('click', () => {
+        const step = (Math.PI * 2) / Math.max(1, visibleIndices.length);
+        targetCarouselAngle += step;
+      });
+      document.getElementById('carousel-next').addEventListener('click', () => {
+        const step = (Math.PI * 2) / Math.max(1, visibleIndices.length);
+        targetCarouselAngle -= step;
+      });
+
+      // 返回總覽與上下隻切換
+      document.getElementById('btn-home').addEventListener('click', returnToOverview);
+      document.getElementById('btn-back-overview').addEventListener('click', returnToOverview);
+
+      document.getElementById('btn-prev').addEventListener('click', () => {
+        const prev = (selectedIdx - 1 + ANIMALS.length) % ANIMALS.length;
+        enterInspectMode(prev);
+      });
+      document.getElementById('btn-next').addEventListener('click', () => {
+        const next = (selectedIdx + 1) % ANIMALS.length;
+        enterInspectMode(next);
+      });
+
+      // 鍵盤快捷鍵支援 (左右鍵切換、ESC 返回)
+      window.addEventListener('keydown', (e) => {
+        if (currentMode === 'inspect') {
+          if (e.key === 'Escape') returnToOverview();
+          if (e.key === 'ArrowLeft') document.getElementById('btn-prev').click();
+          if (e.key === 'ArrowRight') document.getElementById('btn-next').click();
+        } else {
+          if (e.key === 'ArrowLeft') document.getElementById('carousel-prev').click();
+          if (e.key === 'ArrowRight') document.getElementById('carousel-next').click();
+        }
+      });
+
+      // 課堂測驗遮蔽開關
+      document.getElementById('toggle-hide-hanzi').addEventListener('click', () => {
+        hideHanzi = !hideHanzi;
+        document.getElementById('status-hide-hanzi').textContent = hideHanzi ? 'ON' : 'OFF';
+        document.getElementById('status-hide-hanzi').className = hideHanzi ? 'text-[10px] font-mono text-[#2A7B76] font-bold' : 'text-[10px] font-mono text-[#989A94]';
+        renderUILists();
+        updateFrontFocusCaption();
+      });
+
+      document.getElementById('toggle-hide-tailo').addEventListener('click', () => {
+        hideTailo = !hideTailo;
+        document.getElementById('status-hide-tailo').textContent = hideTailo ? 'ON' : 'OFF';
+        document.getElementById('status-hide-tailo').className = hideTailo ? 'text-[10px] font-mono text-[#2A7B76] font-bold' : 'text-[10px] font-mono text-[#989A94]';
+        renderUILists();
+        updateFrontFocusCaption();
+      });
+
+      document.getElementById('btn-inspect-reveal').addEventListener('click', () => {
+        document.getElementById('insp-hanzi').classList.remove('quiz-blur');
+        document.getElementById('insp-tailo').classList.remove('quiz-blur');
+      });
+
+      // 語音朗讀提示 (Web Speech API)
+      document.getElementById('btn-speak').addEventListener('click', () => {
+        const a = ANIMALS[selectedIdx];
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(`${a.hanzi}，${a.mandarin}`);
+          utter.lang = 'zh-TW';
+          utter.rate = 0.9;
+          window.speechSynthesis.speak(utter);
+          showToast(`正在朗讀：${a.hanzi} (${a.tailo})`);
+        } else {
+          showToast(`${a.hanzi} · 台羅拼音：${a.tailo}`);
+        }
+      });
+
+      // 匯出 .GLB 3D 模型檔
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        document.getElementById('toast-text').textContent = msg;
+        t.classList.remove('opacity-0');
+        setTimeout(() => t.classList.add('opacity-0'), 3000);
+      }
+
+      document.getElementById('btn-export-glb').addEventListener('click', () => {
+        if (typeof THREE.GLTFExporter === 'undefined') {
+          showToast('GLTFExporter 載入中，請稍候再試');
+          return;
+        }
+        const a = ANIMALS[selectedIdx];
+        const model = animalMeshes[selectedIdx];
+        const exporter = new THREE.GLTFExporter();
+
+        showToast(`正在產生 ${a.glbName} ...`);
+        const prevRotY = model.rotation.y;
+        model.rotation.y = 0;
+
+        exporter.parse(
+          model,
+          (buffer) => {
+            model.rotation.y = prevRotY;
+            const blob = new Blob([buffer], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = a.glbName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast(`已成功匯出 ${a.glbName}`);
+          },
+          { binary: true }
+        );
+      });
+
+      // =========================================================
+      // 9. 主渲染迴圈與視窗自適應
+      // =========================================================
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+
+        if (isCameraLerping) {
+          camera.position.lerp(targetCamPos, 0.08);
+          controls.target.lerp(targetControlsCenter, 0.08);
+          if (
+            camera.position.distanceTo(targetCamPos) < 0.02 &&
+            controls.target.distanceTo(targetControlsCenter) < 0.02
+          ) {
+            isCameraLerping = false;
+          }
+        }
+
+        if (currentMode === 'overview') {
+          // 總覽模式下若未拖曳則極緩慢自動巡航旋轉
+          if (!isPointerDown) {
+            targetCarouselAngle += 0.0018;
+          }
+          carouselAngle = THREE.MathUtils.lerp(carouselAngle, targetCarouselAngle, 0.08);
+          carouselRoot.rotation.y = carouselAngle;
+
+          visibleIndices.forEach((idx, orderIdx) => {
+            const slot = animalSlots[idx];
+            if (slot.userData.targetPos) {
+              const floatY = Math.sin(t * 1.6 + orderIdx * 0.7) * 0.04;
+              const dest = new THREE.Vector3(
+                slot.userData.targetPos.x,
+                floatY,
+                slot.userData.targetPos.z
+              );
+              slot.position.lerp(dest, 0.1);
+            }
+            // 讓每隻動物在展櫃上緩緩自轉展示側面與正面
+            animalMeshes[idx].rotation.y = Math.sin(t * 0.8 + idx) * 0.45;
+            const s = (hoveredIdx === idx) ? 1.08 : 1.0;
+            slot.scale.lerp(new THREE.Vector3(s, s, s), 0.12);
+          });
+
+          updateFrontFocusCaption();
+        } else {
+          // 特寫模式：單隻動物穩定自轉與呼吸微動
+          const activeModel = animalMeshes[selectedIdx];
+          if (activeModel) {
+            activeModel.rotation.y += 0.009;
+            animalSlots[selectedIdx].position.y = Math.sin(t * 1.8) * 0.025;
+            animalSlots[selectedIdx].scale.lerp(new THREE.Vector3(1.12, 1.12, 1.12), 0.1);
+          }
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      // 初始化並啟動
+      window.addEventListener('load', () => {
+        layoutCarousel('all');
+        renderUILists();
+        setTimeout(() => {
+          const loader = document.getElementById('loader');
+          if (loader) {
+            loader.classList.add('opacity-0');
+            setTimeout(() => loader.remove(), 500);
+          }
+        }, 350);
+        animate();
+      });
+    })();
+  </script>
+</body>
+</html>
