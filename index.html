@@ -134,6 +134,19 @@
       opacity: 1;
     }
 
+    /* 播放音檔時的聲波跳動動畫 */
+    @keyframes eq-bounce {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar {
+      transform-origin: bottom;
+      animation: eq-bounce 0.65s ease-in-out infinite;
+    }
+    .eq-bar:nth-child(2) { animation-delay: 0.15s; }
+    .eq-bar:nth-child(3) { animation-delay: 0.3s; }
+    .eq-bar:nth-child(4) { animation-delay: 0.1s; }
+
     /* 自訂極細捲軸 */
     ::-webkit-scrollbar {
       width: 4px;
@@ -418,40 +431,81 @@
       </div>
     </div>
 
-    <!-- 課程規格與課文例句 -->
-    <div class="mt-3.5 pt-3 hairline-t space-y-2 text-xs">
-      <div class="flex justify-between items-center">
-        <span class="text-[10px] tracking-[0.14em] text-[#989A94] uppercase">UNIT 教學單元</span>
-        <span id="insp-unit" class="font-medium text-[#1E2022]">課文動物詞彙</span>
-      </div>
-      <div class="bg-[#EFECE4]/80 rounded-xl p-2.5 hairline-all">
-        <div class="text-[10px] tracking-[0.12em] text-[#6E7175] uppercase mb-1">LESSON CONTEXT · 簡報例句 / 情境</div>
-        <p id="insp-lesson" class="text-xs font-medium text-[#1E2022] leading-relaxed">
-          兔仔合龜欲走標 (thòo-á kah ku beh tsáu-pio)
-        </p>
+    <!-- 台語發音播放器 (串接教育部台語辭典 & iTaigi 愛台語) -->
+    <div class="mt-3.5 pt-3 hairline-t">
+      <button id="btn-play-taigi" class="w-full py-2.5 px-4 rounded-xl hairline-all bg-white hover:bg-[#F0F7F6] active:scale-[0.98] text-[#1E2022] transition-all flex items-center justify-between gap-2 shadow-sm group">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="audio-icon-wrap" class="w-7 h-7 rounded-full bg-[#2A7B76]/12 text-[#2A7B76] flex items-center justify-center shrink-0 group-hover:bg-[#2A7B76] group-hover:text-white transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+            </svg>
+          </span>
+          <div class="text-left min-w-0">
+            <div id="audio-btn-title" class="text-xs font-semibold text-[#1E2022] truncate">聆聽台語發音</div>
+            <div id="audio-btn-source" class="text-[10px] font-mono text-[#6E7175] truncate">來源：教育部台語辭典 / iTaigi</div>
+          </div>
+        </div>
+
+        <!-- 播放動態聲波指示器 -->
+        <div id="audio-eq" class="hidden items-end gap-0.5 h-3.5 px-1 shrink-0">
+          <span class="eq-bar w-0.5 h-full bg-[#2A7B76] rounded-full"></span>
+          <span class="eq-bar w-0.5 h-full bg-[#2A7B76] rounded-full"></span>
+          <span class="eq-bar w-0.5 h-full bg-[#2A7B76] rounded-full"></span>
+          <span class="eq-bar w-0.5 h-full bg-[#2A7B76] rounded-full"></span>
+        </div>
+      </button>
+
+      <!-- 外部辭典來源快速查閱連結 -->
+      <div class="flex items-center justify-between mt-1.5 px-1 text-[10px] text-[#989A94]">
+        <span>線上詞庫參照：</span>
+        <div class="flex items-center gap-2.5">
+          <a id="link-moe" href="https://sutian.moe.edu.tw/" target="_blank" rel="noopener noreferrer" class="hover:text-[#2A7B76] underline decoration-dotted">教育部辭典 ↗</a>
+          <span>·</span>
+          <a id="link-itaigi" href="https://itaigi.tw/" target="_blank" rel="noopener noreferrer" class="hover:text-[#2A7B76] underline decoration-dotted">iTaigi 愛台語 ↗</a>
+        </div>
       </div>
     </div>
 
+    <!-- 課程規格與課文例句 -->
+    <div class="mt-3 pt-3 hairline-t space-y-2 text-xs">
+      <div class="flex justify-between items-center">
+        <span class="text-[10px] tracking-[0.14em] text-[#989A94] uppercase">UNIT 所屬單元</span>
+        <span id="insp-unit" class="font-medium text-[#1E2022]">課文動物詞彙</span>
+      </div>
+      <div class="flex justify-between items-center">
+        <span class="text-[10px] tracking-[0.14em] text-[#989A94] uppercase">SOURCE 教材來源</span>
+        <span class="font-medium text-[#1E2022]">第三課・兔仔佮龜比賽</span>
+      </div>
+    </div>
+
+    <!-- 課文例句框 -->
+    <div class="mt-3 p-3 rounded-xl bg-[#F0EEE6] hairline-all">
+      <div class="text-[9px] font-semibold tracking-[0.15em] text-[#6E7175] uppercase mb-1">LESSON CONTEXT · 課文語境</div>
+      <p id="insp-lesson" class="text-xs text-[#1E2022] leading-relaxed font-medium">
+        課文：兔仔合龜欲走標 (thòo-á kah ku beh tsáu-pio)，啥人會贏予你臆！
+      </p>
+    </div>
+
     <!-- 3D 模型特徵說明 -->
-    <p id="insp-notes" class="mt-3 pt-3 hairline-t text-xs text-[#6E7175] leading-relaxed">
-      米白色圓潤身軀搭配直立粉紅內耳、圓球棉花糖尾巴與粉紅小鼻，可 360° 旋轉檢視立體造型。
+    <p id="insp-notes" class="mt-3 text-[11px] text-[#6E7175] leading-relaxed">
+      圓潤白兔造型，具備修長粉紅內耳、圓球棉花尾巴與粉紅鼻頭。
     </p>
 
     <!-- 匯出 .GLB 3D 模型按鈕 -->
     <div class="mt-3.5 pt-3 hairline-t">
       <button id="btn-export-glb" class="w-full py-2.5 px-4 rounded-xl bg-[#2A7B76] hover:bg-[#226460] text-white text-xs font-medium tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-sm">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-        <span id="btn-export-label">匯出 .GLB 3D 模型</span>
+        <span id="btn-export-label">匯出「兔仔」.GLB 3D模型</span>
       </button>
     </div>
 
-    <!-- 上一隻 / 下一隻 切換列 -->
-    <div class="mt-3 pt-3 hairline-t grid grid-cols-2 gap-2">
+    <!-- 上一隻 / 下一隻 切換按鈕 -->
+    <div class="mt-3 pt-3 hairline-t grid grid-cols-2 gap-2.5">
       <button id="btn-prev" class="py-2 px-3 rounded-xl hairline-all bg-white/80 hover:bg-white text-xs font-medium text-[#1E2022] transition-colors">
-        ← 上一隻 (Prev)
+        ← 上一隻
       </button>
       <button id="btn-next" class="py-2 px-3 rounded-xl hairline-all bg-white/80 hover:bg-white text-xs font-medium text-[#1E2022] transition-colors">
-        下一隻 (Next) →
+        下一隻 →
       </button>
     </div>
   </aside>
@@ -473,158 +527,158 @@
   <script>
     (function () {
       // =========================================================
-      // 1. 完整 22 種動物資料庫 (對照《第三課、兔仔佮龜比賽》簡報)
+      // 1. 完整 22 種動物資料庫 (含教育部台語辭典詞目編號與 iTaigi 語音對照)
       // =========================================================
       const ANIMALS = [
         {
-          id: 1, code: '01', hanzi: '兔仔', tailo: 'thòo-á', mandarin: '兔子',
+          id: 1, code: '01', hanzi: '兔仔', tailo: 'thòo-á', speechTailo: 'thòo-á', moeId: '5365', mandarin: '兔子',
           unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
           lesson: '課文：兔仔合龜欲走標 (thòo-á kah ku beh tsáu-pio)，啥人會贏予你臆！',
           notes: '圓潤白兔造型，具備修長粉紅內耳、圓球棉花尾巴與粉紅鼻頭。',
           glbName: 'taigi_01_thoo-a.glb'
         },
         {
-          id: 2, code: '02', hanzi: '龜', tailo: 'ku', mandarin: '烏龜',
+          id: 2, code: '02', hanzi: '龜', tailo: 'ku', speechTailo: 'ku', moeId: '11974', mandarin: '烏龜',
           unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
-          lesson: '課文：兔仔合龜欲走標 (thòo-á kah ku beh tsáu-pio)，龜一步一步慢慢仔行。',
-          notes: '深橄欖棕拱形背甲搭配幾何盾片紋理，黃紋頭頸向前伸展。',
+          lesson: '課文：兔仔合龜欲走標 (thòo-á kah ku beh tsáu-pio)，烏龜一步一步穩穩仔行。',
+          notes: '墨綠六角盾片龜甲搭配金黃腹甲邊緣，伸出帶有黃色條紋的頭頸與四肢。',
           glbName: 'taigi_02_ku.glb'
         },
         {
-          id: 3, code: '03', hanzi: '鹿（鹿仔）', tailo: 'lo̍k-á', mandarin: '鹿',
+          id: 3, code: '03', hanzi: '鹿（鹿仔）', tailo: 'lo̍k-á', speechTailo: 'lo̍k-á', moeId: '8543', mandarin: '鹿',
           unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
-          lesson: '課文：鹿仔做裁判 (lo̍k-á tsò tshâi-phuànn)。',
-          notes: '台灣梅花鹿風格，暖栗色身軀點綴乳白梅花斑點與分叉鹿角。',
+          lesson: '課文：鹿仔做裁判 (lo̍k-á tsò tshâi-phuànn)，公平公正監督比賽。',
+          notes: '焦糖棕梅花鹿造型，背上有乳白斑點、分叉小鹿角與靈巧大耳朵。',
           glbName: 'taigi_03_lok-a.glb'
         },
         {
-          id: 4, code: '04', hanzi: '烏熊', tailo: 'oo-hîm', mandarin: '黑熊',
+          id: 4, code: '04', hanzi: '烏熊', tailo: 'oo-hîm', speechTailo: 'oo-hîm', moeId: '7159', mandarin: '黑熊',
           unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
-          lesson: '課文：烏熊大聲喝 (oo-hîm tuā-siann huah)：加油！加油！',
-          notes: '台灣黑熊造型，厚實黑毛身軀搭配胸前標誌性的白色 V 字新月紋。',
+          lesson: '課文：烏熊大聲喝 (oo-hîm tuā-siann huah)：加油！加油！逐家攏來看！',
+          notes: '台灣黑熊經典造型，漆黑厚實毛皮搭配胸前招牌白色 V 字新月紋。',
           glbName: 'taigi_04_oo-him.glb'
         },
         {
-          id: 5, code: '05', hanzi: '膨鼠', tailo: 'phòng-tshí / phòng-tshú', mandarin: '松鼠',
+          id: 5, code: '05', hanzi: '膨鼠', tailo: 'phòng-tshí / phòng-tshú', speechTailo: 'phòng-tshí', moeId: '11524', mandarin: '松鼠',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
-          lesson: '認識其他動物：膨鼠 (phòng-tshí / phòng-tshú) 佇樹頂跳來跳去。',
-          notes: '紅棕色直立坐姿松鼠，雙手捧著橡實，背後有大型 S 形蓬鬆捲尾。',
+          lesson: '認識其他動物：樹頂跳來跳去的膨鼠 (phòng-tshí / phòng-tshú)。',
+          notes: '紅棕色森林松鼠，身後捲起比身體還蓬鬆的超大弧形大尾巴，雙手抱著小果實。',
           glbName: 'taigi_05_phong-tshi.glb'
         },
         {
-          id: 6, code: '06', hanzi: '鴨（仔）', tailo: 'ah-á', mandarin: '鴨子',
+          id: 6, code: '06', hanzi: '鴨（仔）', tailo: 'ah-á', speechTailo: 'ah-á', moeId: '11798', mandarin: '鴨子',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
-          lesson: '認識其他動物：白白的鴨仔 (ah-á) 佇草埔行路。',
-          notes: '純白圓滑流線體態，搭配亮橘色扁平鴨嘴與橘色蹼足。',
+          lesson: '認識其他動物：行路搖搖擺擺的白鴨仔 (ah-á)。',
+          notes: '純白豐滿羽身，搭配鮮橘色扁平鴨嘴與橘色蹼足。',
           glbName: 'taigi_06_ah-a.glb'
         },
         {
-          id: 7, code: '07', hanzi: '狗（仔）', tailo: 'káu-á', mandarin: '狗',
+          id: 7, code: '07', hanzi: '狗（仔）', tailo: 'káu-á', speechTailo: 'káu-á', moeId: '5212', mandarin: '狗',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
-          lesson: '認識其他動物：忠心的狗仔 (káu-á) 搖尾溜。',
-          notes: '金黃色乖巧坐姿小狗，帶有下垂大耳、紅色項圈與上翹尾巴。',
+          lesson: '認識其他動物：忠心顧家的狗仔 (káu-á)。',
+          notes: '暖黃棕色小狗坐姿，搭配深棕垂耳、紅色項圈與微翹尾巴。',
           glbName: 'taigi_07_kau-a.glb'
         },
         {
-          id: 8, code: '08', hanzi: '雞（仔）', tailo: 'ke-á / kue-á', mandarin: '雞',
+          id: 8, code: '08', hanzi: '雞（仔）', tailo: 'ke-á / kue-á', speechTailo: 'ke-á', moeId: '12446', mandarin: '雞',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
-          lesson: '認識其他動物：母雞帶雞仔囝 (ke-á / kue-á) 散步。',
-          notes: '金褐色圓潤雞身，頭頂鮮紅雞冠與肉垂，搭配層疊翹尾羽。',
+          lesson: '認識其他動物：透早啼叫的雞仔 (ke-á / kue-á)。',
+          notes: '金褐色圓潤母雞造型，頭頂鮮紅雞冠、下巴紅肉垂與黃色尖嘴。',
           glbName: 'taigi_08_ke-a.glb'
         },
         {
-          id: 9, code: '09', hanzi: '貓（仔）', tailo: 'niau-á', mandarin: '貓',
+          id: 9, code: '09', hanzi: '貓（仔）', tailo: 'niau-á', speechTailo: 'niau-á', moeId: '11942', mandarin: '貓',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
-          lesson: '認識其他動物：古錐的貓仔 (niau-á) 瞇目睏。',
-          notes: '三花坐姿貓咪，尖挺三角貓耳、細長鬍鬚與優雅捲曲長尾。',
+          lesson: '認識其他動物：愛洗臉的貓仔 (niau-á)。',
+          notes: '三花貓優雅坐姿，尖挺三角雙耳、翡翠綠大眼與高高捲起的長尾巴。',
           glbName: 'taigi_09_niau-a.glb'
         },
         {
-          id: 10, code: '10', hanzi: '牛', tailo: 'gû', mandarin: '牛',
+          id: 10, code: '10', hanzi: '牛', tailo: 'gû', speechTailo: 'gû', moeId: '1445', mandarin: '牛',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
-          lesson: '認識其他動物：大隻的牛 (gû) 頭頂有彎彎的牛角。',
-          notes: '健壯深褐水牛體態，頭頂一對彎月形雙角與寬厚淺色鼻吻。',
+          lesson: '認識其他動物：做穡人的好幫手——牛 (gû)。',
+          notes: '深褐壯碩台灣水牛/黃牛造型，頭頂一對彎月形象牙白牛角與寬厚鼻吻。',
           glbName: 'taigi_10_gu.glb'
         },
         {
-          id: 11, code: '11', hanzi: '粉鳥（仔）', tailo: 'hún-tsiáu-á', mandarin: '鴿子',
+          id: 11, code: '11', hanzi: '粉鳥（仔）', tailo: 'hún-tsiáu-á', speechTailo: 'hún-tsiáu-á', moeId: '7433', mandarin: '鴿子',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
-          lesson: '認識其他動物：粉鳥仔 (hún-tsiáu-á) 佇塗跤啄米。',
-          notes: '藍灰色圓潤鴿身，頸部帶有藍綠金屬光澤，翅膀有深色橫紋。',
+          lesson: '認識其他動物：天頂飛的粉鳥仔 (hún-tsiáu-á)。',
+          notes: '藍灰色羽翼鴿子，頸部帶有一圈金屬虹彩綠光澤與粉紅小腳爪。',
           glbName: 'taigi_11_hun-tsiau-a.glb'
         },
         {
-          id: 12, code: '12', hanzi: '豬（仔）', tailo: 'ti / tu', mandarin: '豬',
+          id: 12, code: '12', hanzi: '豬（仔）', tailo: 'ti / tu', speechTailo: 'ti', moeId: '11417', mandarin: '豬',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
-          lesson: '認識其他動物：圓滾滾的豬仔 (ti / tu) 走來走去。',
-          notes: '粉紅色圓胖小豬，扁平雙孔豬鼻、前傾大耳與螺旋捲尾。',
+          lesson: '認識其他動物：圓滾滾古錐的豬仔 (ti / tu)。',
+          notes: '粉嫩胖嘟嘟小豬，具備扁平雙孔豬鼻子、前傾大耳朵與捲捲小尾巴。',
           glbName: 'taigi_12_ti.glb'
         },
         {
-          id: 13, code: '13', hanzi: '蛇', tailo: 'tsuâ', mandarin: '蛇',
+          id: 13, code: '13', hanzi: '蛇', tailo: 'tsuâ', speechTailo: 'tsuâ', moeId: '8276', mandarin: '蛇',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
-          lesson: '猜猜我的台語怎麼念：蛇 (tsuâ) 盤佇青綠的葉仔頂懸。',
-          notes: '翠綠與金黃背紋相間的 S 形盤繞長蛇，昂首吐出紅色分叉信子。',
+          lesson: '猜猜我的台語怎麼念：草仔埔內底的蛇 (tsuâ)。',
+          notes: 'S 形盤繞的橄欖綠與金黃斑紋長蛇，昂首吐出紅色小信子。',
           glbName: 'taigi_13_tsua.glb'
         },
         {
-          id: 14, code: '14', hanzi: '羊（仔）', tailo: 'iûnn', mandarin: '羊',
+          id: 14, code: '14', hanzi: '羊（仔）', tailo: 'iûnn', speechTailo: 'iûnn', moeId: '3319', mandarin: '羊',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
-          lesson: '猜猜我的台語怎麼念：白綿綿的羊仔 (iûnn)。',
-          notes: '由多顆球體組成的雲朵般蓬鬆白羊毛身軀，搭配深色臉龐與小彎角。',
+          lesson: '猜猜我的台語怎麼念：軟綿綿的羊仔 (iûnn)。',
+          notes: '雲朵般蓬鬆乳白捲毛綿羊，搭配深色臉龐與兩側小捲角。',
           glbName: 'taigi_14_iunn.glb'
         },
         {
-          id: 15, code: '15', hanzi: '猴子', tailo: 'kâu', mandarin: '猴子',
+          id: 15, code: '15', hanzi: '猴子', tailo: 'kâu', speechTailo: 'kâu', moeId: '8347', mandarin: '猴子',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
-          lesson: '猜猜我的台語怎麼念：猴子 (kâu) 坐佇樹枝頂看風景。',
-          notes: '暖棕色坐姿獼猴，蜜桃色臉譜、圓形側耳與修長靈活的捲曲長尾。',
+          lesson: '猜猜我的台語怎麼念：樹頂愛耍的猴子 (kâu)。',
+          notes: '褐毛台灣獼猴造型，桃粉心形臉龐、圓圓大耳與靈活長尾巴。',
           glbName: 'taigi_15_kau.glb'
         },
         {
-          id: 16, code: '16', hanzi: '長頷鹿', tailo: 'tn̂g-ām-lo̍k / kî-lîn-lo̍k', mandarin: '長頸鹿',
+          id: 16, code: '16', hanzi: '長頷鹿', tailo: 'tn̂g-ām-lo̍k / kî-lîn-lo̍k', speechTailo: 'tn̂g-ām-lo̍k', moeId: '5459', mandarin: '長頸鹿',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
-          lesson: '猜猜我的台語怎麼念：頷頸長長的長頷鹿 (tn̂g-ām-lo̍k / kî-lîn-lo̍k)。',
-          notes: '金黃色高挑身軀佈滿褐色多邊形斑塊，超長脖頸附棕色鬃毛與頭頂小角。',
+          lesson: '猜猜我的台語怎麼念：頷頸長長的長頷鹿 (tn̂g-ām-lo̍k)。',
+          notes: '修長金黃脖頸與四肢，佈滿不規則褐色網狀斑塊與頭頂一對小皮角。',
           glbName: 'taigi_16_tng-am-lok.glb'
         },
         {
-          id: 17, code: '17', hanzi: '待鵝（企鵝）', tailo: 'khiā-gô', mandarin: '企鵝',
+          id: 17, code: '17', hanzi: '徛鵝（企鵝）', tailo: 'khiā-gô', speechTailo: 'khiā-gô', moeId: '2545', mandarin: '企鵝',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
-          lesson: '猜猜我的台語怎麼念：行路搖搖擺擺的待鵝 (khiā-gô)。',
+          lesson: '猜猜我的台語怎麼念：行路搖搖擺擺的徛鵝 (khiā-gô)。',
           notes: '黑白燕尾服配色企鵝，張開雙鰭、帽帶紋臉部與橘粉色腳掌。',
           glbName: 'taigi_17_khia-go.glb'
         },
         {
-          id: 18, code: '18', hanzi: '斑馬', tailo: 'pan-bé / hue-tiâu-bé', mandarin: '斑馬',
+          id: 18, code: '18', hanzi: '斑馬', tailo: 'pan-bé / hue-tiâu-bé', speechTailo: 'pan-bé', moeId: '8716', mandarin: '斑馬',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：身軀有烏白條紋的斑馬 (pan-bé / hue-tiâu-bé)。',
           notes: '雪白馬身環繞鮮明黑色斑馬條紋，直立條紋鬃毛與黑色蹄足。',
           glbName: 'taigi_18_pan-be.glb'
         },
         {
-          id: 19, code: '19', hanzi: '番鼠', tailo: 'huan-tshí / huan-tshú', mandarin: '天竺鼠／倉鼠',
+          id: 19, code: '19', hanzi: '番鼠', tailo: 'huan-tshí / huan-tshú', speechTailo: 'huan-tshí', moeId: '9311', mandarin: '土撥鼠',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：細隻圓滾滾的番鼠 (huan-tshí / huan-tshú)。',
-          notes: '奶油白與焦糖棕拼色胖嘟嘟天竺鼠，粉紅小圓耳與短巧無長尾體型。',
+          notes: '沙棕色直立警戒土撥鼠造型，具備奶油色肚皮、貼頭小圓耳、兩顆門牙與黑尖短尾巴。',
           glbName: 'taigi_19_huan-tshi.glb'
         },
         {
-          id: 20, code: '20', hanzi: '水獺', tailo: 'tsuí-thuah', mandarin: '水獺',
+          id: 20, code: '20', hanzi: '水獺', tailo: 'tsuí-thuah', speechTailo: 'tsuí-thuah', moeId: '1296', mandarin: '水獺',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：愛泅水的水獺 (tsuí-thuah)。',
           notes: '流線型深棕色水獺身軀，搭配奶油色喉腹、粗壯漸細泳尾與小鬚鬚。',
           glbName: 'taigi_20_tsui-thuah.glb'
         },
         {
-          id: 21, code: '21', hanzi: '洗熊', tailo: 'sé-hîm / sé-tshiú-hîm', mandarin: '浣熊',
+          id: 21, code: '21', hanzi: '洗熊', tailo: 'sé-hîm / sé-tshiú-hîm', speechTailo: 'sé-hîm', moeId: null, mandarin: '浣熊',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：目睭烏烏一圈的洗熊 (sé-hîm / sé-tshiú-hîm)。',
           notes: '灰棕色蓬鬆浣熊，具備招牌黑色強盜眼罩與黑棕相間的粗大環紋尾。',
           glbName: 'taigi_21_se-him.glb'
         },
         {
-          id: 22, code: '22', hanzi: '刺蝟', tailo: 'tsiam-uī', mandarin: '刺蝟',
+          id: 22, code: '22', hanzi: '刺蝟', tailo: 'tsiam-uī', speechTailo: 'tsiam-uī', moeId: null, mandarin: '刺蝟',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：規身軀攏是刺的刺蝟 (tsiam-uī)。',
           notes: '圓拱背部覆滿數十根雙色放射狀尖刺，露出奶油色尖臉與黑亮鼻頭。',
@@ -1545,114 +1599,208 @@
             body.castShadow = true;
             g.add(body);
 
-            // 身體黑色條紋環
-            [-0.24, -0.06, 0.12, 0.28].forEach((zPos) => {
-              const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.295, 0.295, 0.055, 16), zebraBlack);
+            // 環繞馬身的黑色斑馬條紋
+            [-0.26, -0.08, 0.1, 0.28].forEach((zPos) => {
+              const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.288, 0.308, 0.065, 16), zebraBlack);
               stripe.rotation.x = Math.PI / 2;
               stripe.position.set(0, 0.68, zPos);
               g.add(stripe);
             });
 
-            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.48, 14), zebraWhite);
-            neck.position.set(0, 0.98, 0.36);
-            neck.rotation.x = 0.25;
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.52, 14), zebraWhite);
+            neck.position.set(0, 0.96, 0.34);
+            neck.rotation.x = 0.35;
+            neck.castShadow = true;
             g.add(neck);
 
-            // 頸部條紋與直立鬃毛
-            [0.88, 1.04].forEach((yPos, idx) => {
-              const nStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.17 - idx * 0.02, 0.18 - idx * 0.02, 0.045, 14), zebraBlack);
-              nStripe.position.set(0, yPos, 0.33 + idx * 0.04);
-              nStripe.rotation.x = 0.25;
-              g.add(nStripe);
-            });
-
-            const mane = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.46, 0.1), zebraBlack);
+            // 直立黑色鬃毛
+            const mane = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.1), zebraBlack);
             mane.position.set(0, 1.02, 0.22);
-            mane.rotation.x = 0.25;
+            mane.rotation.x = 0.35;
             g.add(mane);
 
-            const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), zebraWhite);
-            head.scale.set(0.85, 0.9, 1.45);
-            head.position.set(0, 1.24, 0.52);
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.44), zebraWhite);
+            head.position.set(0, 1.2, 0.52);
+            head.rotation.x = 0.25;
+            head.castShadow = true;
             g.add(head);
 
-            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), zebraBlack);
-            muzzle.position.set(0, 1.18, 0.72);
+            const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.14), zebraBlack);
+            muzzle.position.set(0, 1.15, 0.74);
+            muzzle.rotation.x = 0.25;
             g.add(muzzle);
 
-            addFourLegs(g, 0.16, 0.28, -0.28, 0.052, 0.54, zebraWhite);
-            addEyes(g, 0.12, 1.28, 0.62, 0.034);
-            break;
-          }
-
-          case 19: { // 19 番鼠 (huan-tshí / huan-tshú) - 天竺鼠
-            const creamFur = getMat(0xfef3c7, 0.6);
-            const caramelFur = getMat(0xd97706, 0.6);
-            const pinkEar = getMat(0xf4a4b4, 0.5);
-
-            // 圓滾滾無長尾天竺鼠體型
-            const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 16), creamFur);
-            body.scale.set(0.95, 0.85, 1.45);
-            body.position.set(0, 0.38, 0);
-            body.castShadow = true;
-            g.add(body);
-
-            // 焦糖色斑塊覆蓋頭部與背部
-            const saddle = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 14), caramelFur);
-            saddle.scale.set(0.98, 0.86, 0.85);
-            saddle.position.set(0, 0.41, 0.22);
-            g.add(saddle);
-
             [-1, 1].forEach((s) => {
-              const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 12), pinkEar);
-              ear.rotation.x = Math.PI / 2;
-              ear.position.set(s * 0.24, 0.64, 0.36);
+              const ear = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 6), zebraWhite);
+              ear.position.set(s * 0.08, 1.36, 0.42);
               g.add(ear);
             });
 
-            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), pinkEar);
-            nose.position.set(0, 0.42, 0.61);
+            const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.44, 8), zebraBlack);
+            tail.position.set(0, 0.52, -0.48);
+            tail.rotation.x = 0.35;
+            g.add(tail);
+
+            addFourLegs(g, 0.16, 0.28, -0.28, 0.055, 0.52, zebraWhite);
+            addEyes(g, 0.11, 1.24, 0.58, 0.034);
+            break;
+          }
+
+          case 19: { // 19 番鼠 (huan-tshí / huan-tshú) - 土撥鼠
+            const sandBrown = getMat(0xb68b59, 0.62);
+            const bellyCream = getMat(0xedd8b8, 0.58);
+            const darkTip = getMat(0x2e2218, 0.55);
+            const toothWhite = getMat(0xfdfbf7, 0.3);
+
+            // 健壯直立警戒的土撥鼠身軀
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.78, 18), sandBrown);
+            torso.position.set(0, 0.44, -0.02);
+            torso.castShadow = true;
+            g.add(torso);
+
+            const hip = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 14), sandBrown);
+            hip.scale.set(1.0, 0.85, 1.05);
+            hip.position.set(0, 0.24, -0.03);
+            g.add(hip);
+
+            // 奶油淺色肚皮
+            const belly = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 12), bellyCream);
+            belly.scale.set(0.88, 1.28, 0.72);
+            belly.position.set(0, 0.44, 0.16);
+            g.add(belly);
+
+            // 圓潤貼耳頭部與吻部
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), sandBrown);
+            head.scale.set(1.02, 0.94, 1.12);
+            head.position.set(0, 0.94, 0.04);
+            head.castShadow = true;
+            g.add(head);
+
+            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), bellyCream);
+            muzzle.scale.set(1.05, 0.85, 1.15);
+            muzzle.position.set(0, 0.89, 0.25);
+            g.add(muzzle);
+
+            // 兩顆可愛門牙與黑鼻頭
+            [-0.024, 0.024].forEach((tx) => {
+              const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.06, 0.02), toothWhite);
+              tooth.position.set(tx, 0.82, 0.35);
+              g.add(tooth);
+            });
+
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), darkTip);
+            nose.position.set(0, 0.93, 0.37);
             g.add(nose);
 
-            addEyes(g, 0.18, 0.5, 0.48, 0.042);
+            // 貼頭小圓耳、胸前小手與後腳掌
+            [-1, 1].forEach((s) => {
+              const ear = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), darkTip);
+              ear.scale.set(0.7, 1.0, 0.6);
+              ear.position.set(s * 0.22, 1.01, 0.0);
+              g.add(ear);
+
+              const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.24, 8), sandBrown);
+              arm.position.set(s * 0.16, 0.62, 0.24);
+              arm.rotation.x = -0.85;
+              arm.rotation.z = s * 0.28;
+              g.add(arm);
+
+              const foot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), darkTip);
+              foot.scale.set(0.8, 0.45, 1.65);
+              foot.position.set(s * 0.18, 0.04, 0.14);
+              g.add(foot);
+            });
+
+            // 土撥鼠招牌黑尖短尾
+            const tail = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.28, 10), darkTip);
+            tail.position.set(0, 0.18, -0.38);
+            tail.rotation.x = -1.1;
+            g.add(tail);
+
+            addEyes(g, 0.13, 0.98, 0.22, 0.036);
             break;
           }
 
           case 20: { // 20 水獺 (tsuí-thuah)
-            const otterDark = getMat(0x5c4033, 0.48);
-            const throatCream = getMat(0xe7d3b8, 0.5);
+            const otterDark = getMat(0x634432, 0.52);
+            const throatCream = getMat(0xe8d5b9, 0.55);
+            const noseDark = getMat(0x2d1e17, 0.35);
+            const whiskerMat = getMat(0xf8fafc, 0.4);
 
-            // 流線型修長身軀
-            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.92, 16), otterDark);
-            body.rotation.x = Math.PI * 0.42;
-            body.position.set(0, 0.46, 0);
-            body.castShadow = true;
-            g.add(body);
+            // 圓潤流線型的修長伏臥身軀
+            const torso = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 16), otterDark);
+            torso.scale.set(0.92, 0.78, 1.55);
+            torso.position.set(0, 0.32, -0.04);
+            torso.castShadow = true;
+            g.add(torso);
 
-            const belly = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.72, 14), throatCream);
-            belly.rotation.x = Math.PI * 0.42;
-            belly.position.set(0, 0.44, 0.12);
-            g.add(belly);
+            // 粗壯柔和的頸部銜接頭與身體
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.34, 14), otterDark);
+            neck.rotation.x = 0.52;
+            neck.position.set(0, 0.48, 0.34);
+            neck.castShadow = true;
+            g.add(neck);
 
-            const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), otterDark);
-            head.scale.set(1.05, 0.88, 1.15);
-            head.position.set(0, 0.72, 0.48);
+            // 奶油淺色喉嚨與胸腹毛
+            const chest = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), throatCream);
+            chest.scale.set(0.86, 0.85, 1.35);
+            chest.position.set(0, 0.34, 0.22);
+            g.add(chest);
+
+            // 圓扁可愛的水獺頭部與腮幫吻部
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), otterDark);
+            head.scale.set(1.12, 0.86, 1.08);
+            head.position.set(0, 0.64, 0.48);
             head.castShadow = true;
             g.add(head);
 
-            // 粗壯漸細泳尾
-            const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 12), otterDark);
-            tail.rotation.x = -Math.PI * 0.46;
-            tail.position.set(0, 0.24, -0.66);
-            g.add(tail);
+            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), throatCream);
+            muzzle.scale.set(1.18, 0.78, 1.0);
+            muzzle.position.set(0, 0.59, 0.64);
+            g.add(muzzle);
 
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), noseDark);
+            nose.scale.set(1.2, 0.85, 0.9);
+            nose.position.set(0, 0.63, 0.75);
+            g.add(nose);
+
+            // 兩側小圓耳與鬍鬚
             [-1, 1].forEach((s) => {
-              const ear = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), otterDark);
-              ear.position.set(s * 0.2, 0.82, 0.42);
+              const ear = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), otterDark);
+              ear.position.set(s * 0.21, 0.72, 0.43);
               g.add(ear);
+
+              [-0.015, 0.015].forEach((wy, idx) => {
+                const whisker = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.008, 0.008), whiskerMat);
+                whisker.position.set(s * 0.16, 0.59 + wy, 0.68);
+                whisker.rotation.z = s * (idx === 0 ? 0.08 : -0.12);
+                g.add(whisker);
+              });
             });
-            addFourLegs(g, 0.2, 0.26, -0.26, 0.06, 0.22, otterDark);
-            addEyes(g, 0.12, 0.76, 0.68, 0.036);
+
+            // 粗壯漸細、微向上揚的泳尾
+            const tailBase = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.66, 14), otterDark);
+            tailBase.rotation.x = -Math.PI * 0.44;
+            tailBase.position.set(0, 0.22, -0.72);
+            tailBase.castShadow = true;
+            g.add(tailBase);
+
+            // 四隻短小蹼足
+            [
+              [-0.2, 0.24], [0.2, 0.24],
+              [-0.21, -0.26], [0.21, -0.26]
+            ].forEach(([lx, lz]) => {
+              const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.18, 10), otterDark);
+              leg.position.set(lx, 0.1, lz);
+              g.add(leg);
+
+              const paw = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), noseDark);
+              paw.scale.set(0.95, 0.45, 1.45);
+              paw.position.set(lx, 0.03, lz + 0.05);
+              g.add(paw);
+            });
+
+            addEyes(g, 0.12, 0.68, 0.66, 0.034);
             break;
           }
 
@@ -1945,6 +2093,7 @@
       function updateInspectPanel(idx) {
         selectedIdx = idx;
         const a = ANIMALS[idx];
+        stopCurrentAudio();
         document.getElementById('insp-unit-dot').style.backgroundColor = a.unitColor;
         document.getElementById('insp-no').textContent = `No. ${a.code} / 22`;
 
@@ -1963,13 +2112,163 @@
         document.getElementById('insp-lesson').textContent = a.lesson;
         document.getElementById('insp-notes').textContent = a.notes;
         document.getElementById('btn-export-label').textContent = `匯出「${a.hanzi.split('（')[0]}」.GLB`;
+
+        // 更新外部辭典連結與發音按鈕提示
+        const cleanHanzi = a.hanzi.split('（')[0];
+        const moeUrl = a.moeId
+          ? `https://sutian.moe.edu.tw/zh-hant/su/${a.moeId}/`
+          : `https://sutian.moe.edu.tw/zh-hant/tshiau/?lui=tai_su&tsha=${encodeURIComponent(cleanHanzi)}`;
+        const itaigiUrl = `https://itaigi.tw/k/${encodeURIComponent(a.mandarin.split('／')[0])}`;
+
+        document.getElementById('link-moe').href = moeUrl;
+        document.getElementById('link-itaigi').href = itaigiUrl;
+        document.getElementById('audio-btn-title').textContent = `聆聽台語發音（${a.speechTailo}）`;
+        document.getElementById('audio-btn-source').textContent = a.moeId
+          ? `教育部台語辭典 #${a.moeId} / iTaigi 語音`
+          : 'iTaigi 愛台語 / 意傳台語語音庫';
       }
+
+      // =========================================================
+      // 6.5 台語線上音檔抓取與多來源備援播放器 (教育部台語辭典 + iTaigi)
+      // =========================================================
+      let activeAudioEl = null;
+
+      function setAudioUIState(isPlaying, titleText, sourceText) {
+        const eqEl = document.getElementById('audio-eq');
+        const titleEl = document.getElementById('audio-btn-title');
+        const sourceEl = document.getElementById('audio-btn-source');
+        if (titleText) titleEl.textContent = titleText;
+        if (sourceText) sourceEl.textContent = sourceText;
+        if (isPlaying) {
+          eqEl.classList.remove('hidden');
+          eqEl.classList.add('flex');
+        } else {
+          eqEl.classList.add('hidden');
+          eqEl.classList.remove('flex');
+        }
+      }
+
+      function stopCurrentAudio() {
+        if (activeAudioEl) {
+          try {
+            activeAudioEl.pause();
+            activeAudioEl.src = '';
+          } catch (e) {}
+          activeAudioEl = null;
+        }
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+        setAudioUIState(false);
+      }
+
+      // 依序嘗試從教育部《臺灣台語常用詞辭典》與 iTaigi / 意傳台語串流音檔
+      function buildTaigiAudioSources(animal) {
+        const sources = [];
+        const tailoEncoded = encodeURIComponent(animal.speechTailo);
+
+        if (animal.moeId) {
+          const paddedId = String(animal.moeId).padStart(5, '0');
+          const prefix = paddedId.slice(0, 2);
+          // 1. 教育部《臺灣台語常用詞辭典》sutian.moe.edu.tw 官方音檔
+          sources.push({
+            label: `教育部《臺灣台語常用詞辭典》#${animal.moeId}`,
+            url: `https://sutian.moe.edu.tw/media/s/audio/ra/${prefix}/${paddedId}.mp3`
+          });
+          // 2. 教育部台語辭典舊版 / 萌典 Twblg 鏡像音檔
+          sources.push({
+            label: `教育部台語辭典（萌典鏡像）#${animal.moeId}`,
+            url: `https://1763c5ee9859e0316ed6-db85b55a6a3fbe33f09b9245992383bd.ssl.cf1.rackcdn.com/${animal.moeId}.mp3`
+          });
+        }
+
+        // 3. iTaigi 愛台語 / 意傳科技台語語音合成引擎 (支援全部台羅與新詞如洗熊、刺蝟)
+        sources.push({
+          label: `iTaigi 愛台語 / 意傳台語語音 (${animal.speechTailo})`,
+          url: `https://hapsing.ithuan.tw/bangtsam?taibun=${tailoEncoded}`
+        });
+
+        sources.push({
+          label: `iTaigi 愛台語備援語音 (${animal.speechTailo})`,
+          url: `https://hokbu.ithuan.tw/tau?taibun=${tailoEncoded}`
+        });
+
+        return sources;
+      }
+
+      function playTaigiAudio(animal) {
+        stopCurrentAudio();
+        const sources = buildTaigiAudioSources(animal);
+        let attemptIndex = 0;
+
+        setAudioUIState(true, `正在載入「${animal.speechTailo}」台語音檔...`, '連線至教育部台語辭典 / iTaigi...');
+
+        function tryNextSource() {
+          if (attemptIndex >= sources.length) {
+            // 若線上音檔皆受限於網路或防火牆，改以瀏覽器語音提示並開啟辭典選項
+            setAudioUIState(false, `聆聽台語發音（${animal.speechTailo}）`, '線上音檔連線受限，可點下方辭典連結試聽');
+            showToast('無法直接串流音檔，請點選卡片內「教育部辭典」或「iTaigi」連結試聽');
+            return;
+          }
+
+          const current = sources[attemptIndex++];
+          const audio = new Audio();
+          audio.preload = 'auto';
+          audio.src = current.url;
+          activeAudioEl = audio;
+
+          let settled = false;
+          const timeoutId = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              audio.pause();
+              tryNextSource();
+            }
+          }, 4500);
+
+          audio.addEventListener('playing', () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeoutId);
+            setAudioUIState(true, `正在播放：${animal.speechTailo}`, `來源：${current.label}`);
+          });
+
+          audio.addEventListener('ended', () => {
+            clearTimeout(timeoutId);
+            setAudioUIState(false, `聆聽台語發音（${animal.speechTailo}）`, `已播放 · ${current.label}`);
+          });
+
+          audio.addEventListener('error', () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeoutId);
+            tryNextSource();
+          });
+
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              if (!settled) {
+                settled = true;
+                clearTimeout(timeoutId);
+                tryNextSource();
+              }
+            });
+          }
+        }
+
+        tryNextSource();
+      }
+
+      document.getElementById('btn-play-taigi').addEventListener('click', () => {
+        playTaigiAudio(ANIMALS[selectedIdx]);
+      });
 
       function enterInspectMode(idx) {
         currentMode = 'inspect';
         updateInspectPanel(idx);
 
-        // 隱藏總覽儀表板，展開右側特寫卡片
+        // 隱藏總覽面板，顯示特寫資訊卡
         document.getElementById('overview-left').classList.add('panel-hidden-left');
         document.getElementById('overview-right').classList.add('panel-hidden-right');
         document.getElementById('overview-caption').classList.add('panel-hidden-bottom');
@@ -1978,12 +2277,16 @@
         document.getElementById('inspect-card').classList.remove('panel-hidden-right');
         document.getElementById('inspect-hint').classList.remove('panel-hidden-bottom');
 
-        // 僅顯示選中的動物並移至舞台原點
+        // 僅顯示選中的動物並移至世界原點
         carouselRoot.rotation.y = 0;
+        carouselAngle = 0;
+        targetCarouselAngle = 0;
+
         animalSlots.forEach((slot, i) => {
           slot.visible = (i === idx);
           if (i === idx) {
             slot.position.set(0, 0, 0);
+            animalMeshes[i].rotation.set(0, 0, 0);
           }
         });
 
@@ -1996,6 +2299,7 @@
 
       function returnToOverview() {
         currentMode = 'overview';
+        stopCurrentAudio();
 
         document.getElementById('overview-left').classList.remove('panel-hidden-left');
         document.getElementById('overview-right').classList.remove('panel-hidden-right');
