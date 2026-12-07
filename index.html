@@ -147,6 +147,26 @@
       border-radius: 9999px;
     }
 
+    /* 台語發音播放按鈕 */
+    .audio-btn {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      padding: 0.42rem 0.85rem; border-radius: 9999px;
+      border: 1px solid var(--accent-teal); background: #FFFFFF; color: var(--accent-teal);
+      font-size: 12px; font-weight: 600; letter-spacing: 0.04em; cursor: pointer;
+      transition: background 0.2s, color 0.2s, transform 0.12s; flex-shrink: 0;
+    }
+    .audio-btn:hover { background: #EEF6F5; }
+    .audio-btn:active { transform: scale(0.97); }
+    .audio-btn .ico { display: none; width: 15px; height: 15px; }
+    .audio-btn[data-state="idle"] .ico-idle,
+    .audio-btn[data-state="error"] .ico-idle { display: block; }
+    .audio-btn[data-state="loading"] .ico-loading { display: block; animation: audio-spin 0.8s linear infinite; }
+    .audio-btn[data-state="playing"] .ico-playing { display: block; animation: audio-pulse 0.9s ease-in-out infinite; }
+    .audio-btn[data-state="playing"] { background: var(--accent-teal); color: #FFFFFF; }
+    .audio-btn[data-state="error"] { border-color: var(--accent-terra); color: var(--accent-terra); }
+    @keyframes audio-spin { to { transform: rotate(360deg); } }
+    @keyframes audio-pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.18); opacity: 0.75; } }
+
     /* 手機版可拖曳底部抽屜卡片樣式 (僅在 < 640px 生效，不影響電腦版) */
     @media (max-width: 639px) {
       #inspect-card {
@@ -450,6 +470,17 @@
           顯示解答
         </button>
       </div>
+
+      <!-- 台語發音播放 -->
+      <div class="flex items-center gap-2.5 mt-2.5">
+        <button id="btn-play-audio" type="button" class="audio-btn" data-state="idle" aria-label="播放台語發音">
+          <svg class="ico ico-idle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M15.5 8.5a5 5 0 010 7"></path><path d="M18.5 5.5a9 9 0 010 13"></path></svg>
+          <svg class="ico ico-loading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 019 9" opacity="0.95"></path><circle cx="12" cy="12" r="9" opacity="0.25"></circle></svg>
+          <svg class="ico ico-playing" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
+          <span id="btn-play-label">聽台語發音</span>
+        </button>
+        <span id="audio-source" class="text-[10px] leading-tight text-[#989A94]"></span>
+      </div>
     </div>
 
     <!-- 課程規格與課文例句 -->
@@ -513,158 +544,160 @@
   <script>
     (function () {
       // =========================================================
-      // 1. 完整 22 種動物資料庫 (含教育部台語辭典詞目編號與 iTaigi 語音對照)
+      // 1. 完整 22 種動物資料庫
+      //    moeId = 教育部《臺灣台語常用詞辭典》（sutian.moe.edu.tw）詞目編號，已逐筆對照辭典核實，用於播放真人錄音
+      //    moeId 為 null 者，辭典未收該詞，改用 speechTailo 以台語語音合成朗讀
       // =========================================================
       const ANIMALS = [
         {
-          id: 1, code: '01', hanzi: '兔仔', tailo: 'thòo-á', speechTailo: 'thòo-á', moeIds: ['5365', '5364'], mandarin: '兔子',
+          id: 1, code: '01', hanzi: '兔仔', tailo: 'thòo-á', speechTailo: 'thòo-á', moeId: '3619', mandarin: '兔子',
           unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
           lesson: '課文：兔仔合龜欲走標 (thòo-á kah ku beh tsáu-pio)，啥人會贏予你臆！',
           notes: '圓潤白兔造型，具備修長粉紅內耳、圓球棉花尾巴與粉紅鼻頭。',
           glbName: 'taigi_01_thoo-a.glb'
         },
         {
-          id: 2, code: '02', hanzi: '龜', tailo: 'ku', speechTailo: 'ku', moeIds: ['11974'], mandarin: '烏龜',
+          id: 2, code: '02', hanzi: '龜', tailo: 'ku', speechTailo: 'ku', moeId: '12093', mandarin: '烏龜',
           unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
           lesson: '課文：兔仔合龜欲走標 (thòo-á kah ku beh tsáu-pio)，烏龜一步一步穩穩仔行。',
           notes: '墨綠六角盾片龜甲搭配金黃腹甲邊緣，伸出帶有黃色條紋的頭頸與四肢。',
           glbName: 'taigi_02_ku.glb'
         },
         {
-          id: 3, code: '03', hanzi: '鹿（鹿仔）', tailo: 'lo̍k-á', speechTailo: 'lo̍k-á', moeIds: ['8543', '8542'], mandarin: '鹿',
+          id: 3, code: '03', hanzi: '鹿（鹿仔）', tailo: 'lo̍k-á', speechTailo: 'lo̍k-á', moeId: '8094', mandarin: '鹿',
           unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
           lesson: '課文：鹿仔做裁判 (lo̍k-á tsò tshâi-phuànn)，公平公正監督比賽。',
           notes: '焦糖棕梅花鹿造型，背上有乳白斑點、分叉小鹿角與靈巧大耳朵。',
           glbName: 'taigi_03_lok-a.glb'
         },
         {
-          id: 4, code: '04', hanzi: '烏熊', tailo: 'oo-hîm', speechTailo: 'oo-hîm', moeIds: ['7159'], mandarin: '黑熊',
+          id: 4, code: '04', hanzi: '烏熊', tailo: 'oo-hîm', speechTailo: 'oo-hîm', moeId: null, mandarin: '黑熊',
           unit: 'story', unitLabel: '課文動物詞彙', unitColor: '#2A7B76',
           lesson: '課文：烏熊大聲喝 (oo-hîm tuā-siann huah)：加油！加油！逐家攏來看！',
           notes: '台灣黑熊經典造型，漆黑厚實毛皮搭配胸前招牌白色 V 字新月紋。',
           glbName: 'taigi_04_oo-him.glb'
         },
         {
-          id: 5, code: '05', hanzi: '膨鼠', tailo: 'phòng-tshí / phòng-tshú', speechTailo: 'phòng-tshí', moeIds: ['11524', '11523'], mandarin: '松鼠',
+          id: 5, code: '05', hanzi: '膨鼠', tailo: 'phòng-tshí / phòng-tshú', speechTailo: 'phòng-tshí', moeId: '11877', mandarin: '松鼠',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
           lesson: '認識其他動物：樹頂跳來跳去的膨鼠 (phòng-tshí / phòng-tshú)。',
           notes: '紅棕色森林松鼠，身後捲起比身體還蓬鬆的超大弧形大尾巴，雙手抱著小果實。',
           glbName: 'taigi_05_phong-tshi.glb'
         },
         {
-          id: 6, code: '06', hanzi: '鴨（仔）', tailo: 'ah-á', speechTailo: 'ah-á', moeIds: ['11798', '11797'], mandarin: '鴨子',
+          id: 6, code: '06', hanzi: '鴨（仔）', tailo: 'ah-á', speechTailo: 'ah-á', moeId: '12095', mandarin: '鴨子',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
           lesson: '認識其他動物：行路搖搖擺擺的白鴨仔 (ah-á)。',
           notes: '純白豐滿羽身，搭配鮮橘色扁平鴨嘴與橘色蹼足。',
           glbName: 'taigi_06_ah-a.glb'
         },
         {
-          id: 7, code: '07', hanzi: '狗（仔）', tailo: 'káu-á', speechTailo: 'káu-á', moeIds: ['5212', '5211'], mandarin: '狗',
+          id: 7, code: '07', hanzi: '狗（仔）', tailo: 'káu-á', speechTailo: 'káu-á', moeId: '4337', mandarin: '狗',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
           lesson: '課文延伸：忠心顧家的狗仔 (káu-á)。',
           notes: '暖黃棕色小狗坐姿，搭配深棕垂耳、紅色項圈與微翹尾巴。',
           glbName: 'taigi_07_kau-a.glb'
         },
         {
-          id: 8, code: '08', hanzi: '雞（仔）', tailo: 'ke-á / kue-á', speechTailo: 'ke-á', moeIds: ['12446', '12445'], mandarin: '雞',
+          id: 8, code: '08', hanzi: '雞（仔）', tailo: 'ke-á / kue-á', speechTailo: 'ke-á', moeId: '12667', mandarin: '雞',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
           lesson: '認識其他動物：透早啼叫的雞仔 (ke-á / kue-á)。',
           notes: '金褐色圓潤母雞造型，頭頂鮮紅雞冠、下巴紅肉垂與黃色尖嘴。',
           glbName: 'taigi_08_ke-a.glb'
         },
         {
-          id: 9, code: '09', hanzi: '貓（仔）', tailo: 'niau-á', speechTailo: 'niau-á', moeIds: ['11942', '11941'], mandarin: '貓',
+          id: 9, code: '09', hanzi: '貓（仔）', tailo: 'niau-á', speechTailo: 'niau-á', moeId: '11915', mandarin: '貓',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
           lesson: '認識其他動物：愛洗臉的貓仔 (niau-á)。',
           notes: '三花貓優雅坐姿，尖挺三角雙耳、翡翠綠大眼與高高捲起的長尾巴。',
           glbName: 'taigi_09_niau-a.glb'
         },
         {
-          id: 10, code: '10', hanzi: '牛', tailo: 'gû', speechTailo: 'gû', moeIds: ['1445'], mandarin: '牛',
+          id: 10, code: '10', hanzi: '牛', tailo: 'gû', speechTailo: 'gû', moeId: '1218', mandarin: '牛',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
           lesson: '認識其他動物：做穡人的好幫手——牛 (gû)。',
           notes: '深褐壯碩台灣水牛/黃牛造型，頭頂一對彎月形象牙白牛角與寬厚鼻吻。',
           glbName: 'taigi_10_gu.glb'
         },
         {
-          id: 11, code: '11', hanzi: '粉鳥（仔）', tailo: 'hún-tsiáu-á', speechTailo: 'hún-tsiáu-á', moeIds: ['7433', '7432'], mandarin: '鴿子',
+          id: 11, code: '11', hanzi: '粉鳥（仔）', tailo: 'hún-tsiáu-á', speechTailo: 'hún-tsiáu-á', moeId: null, mandarin: '鴿子',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
           lesson: '認識其他動物：天頂飛的粉鳥仔 (hún-tsiáu-á)。',
           notes: '藍灰色羽翼鴿子，頸部帶有一圈金屬虹彩綠光澤與粉紅小腳爪。',
           glbName: 'taigi_11_hun-tsiau-a.glb'
         },
         {
-          id: 12, code: '12', hanzi: '豬（仔）', tailo: 'ti / tu', speechTailo: 'ti', moeIds: ['11384', '11417'], mandarin: '豬',
+          id: 12, code: '12', hanzi: '豬（仔）', tailo: 'ti / tu', speechTailo: 'ti', moeId: '11384', mandarin: '豬',
           unit: 'daily', unitLabel: '認識其他動物', unitColor: '#C68B3C',
           lesson: '認識其他動物：圓滾滾古錐的豬仔 (ti / tu)。',
           notes: '粉嫩胖嘟嘟小豬，具備扁平雙孔豬鼻子、前傾大耳朵與捲捲小尾巴。',
           glbName: 'taigi_12_ti.glb'
         },
         {
-          id: 13, code: '13', hanzi: '蛇', tailo: 'tsuâ', speechTailo: 'tsuâ', moeIds: ['8276'], mandarin: '蛇',
+          id: 13, code: '13', hanzi: '蛇', tailo: 'tsuâ', speechTailo: 'tsuâ', moeId: '7818', mandarin: '蛇',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：草仔埔內底的蛇 (tsuâ)。',
           notes: 'S 形盤繞的橄欖綠與金黃斑紋長蛇，昂首吐出紅色小信子。',
           glbName: 'taigi_13_tsua.glb'
         },
         {
-          id: 14, code: '14', hanzi: '羊（仔）', tailo: 'iûnn', speechTailo: 'iûnn', moeIds: ['2588', '3319'], mandarin: '羊',
+          id: 14, code: '14', hanzi: '羊（仔）', tailo: 'iûnn', speechTailo: 'iûnn', moeId: '2588', mandarin: '羊',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：軟綿綿的羊仔 (iûnn)。',
           notes: '雲朵般蓬鬆乳白捲毛綿羊，搭配深色臉龐與兩側小捲角。',
           glbName: 'taigi_14_iunn.glb'
         },
         {
-          id: 15, code: '15', hanzi: '猴子', tailo: 'kâu', speechTailo: 'kâu', moeIds: ['8347'], mandarin: '猴子',
+          id: 15, code: '15', hanzi: '猴子', tailo: 'kâu', speechTailo: 'kâu', moeId: '8571', mandarin: '猴子',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：樹頂愛耍的猴子 (kâu)。',
           notes: '褐毛台灣獼猴造型，桃粉心形臉龐、圓圓大耳與靈活長尾巴。',
           glbName: 'taigi_15_kau.glb'
         },
         {
-          id: 16, code: '16', hanzi: '長頷鹿', tailo: 'tn̂g-ām-lo̍k / kî-lîn-lo̍k', speechTailo: 'tn̂g-ām-lo̍k', moeIds: ['5459'], mandarin: '長頸鹿',
+          id: 16, code: '16', hanzi: '長頷鹿', tailo: 'tn̂g-ām-lo̍k / kî-lîn-lo̍k', speechTailo: 'tn̂g-ām-lo̍k', moeId: '4650', mandarin: '長頸鹿',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：頷頸長長的長頷鹿 (tn̂g-ām-lo̍k)。',
           notes: '修長金黃脖頸與四肢，佈滿不規則褐色網狀斑塊與頭頂一對小皮角。',
           glbName: 'taigi_16_tng-am-lok.glb'
         },
         {
-          id: 17, code: '17', hanzi: '徛鵝（企鵝）', tailo: 'khiā-gô', speechTailo: 'khiā-gô', moeIds: ['2545'], mandarin: '企鵝',
+          id: 17, code: '17', hanzi: '徛鵝（企鵝）', tailo: 'khiā-gô', speechTailo: 'khiā-gô', moeId: '7282', mandarin: '企鵝',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：行路搖搖擺擺的徛鵝 (khiā-gô)。',
           notes: '黑白燕尾服配色企鵝，張開雙鰭、帽帶紋臉部與橘粉色腳掌。',
           glbName: 'taigi_17_khia-go.glb'
         },
         {
-          id: 18, code: '18', hanzi: '斑馬', tailo: 'pan-bé / hue-tiâu-bé', speechTailo: 'pan-bé', moeIds: ['8716'], mandarin: '斑馬',
+          id: 18, code: '18', hanzi: '斑馬', tailo: 'pan-bé / hue-tiâu-bé', speechTailo: 'pan-bé', moeId: '8450', mandarin: '斑馬',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：身軀有烏白條紋的斑馬 (pan-bé / hue-tiâu-bé)。',
           notes: '雪白馬身環繞鮮明黑色斑馬條紋，直立條紋鬃毛與黑色蹄足。',
           glbName: 'taigi_18_pan-be.glb'
         },
         {
-          id: 19, code: '19', hanzi: '番鼠', tailo: 'huan-tshí / huan-tshú', speechTailo: 'huan-tshí', moeIds: ['9311'], mandarin: '土撥鼠',
+          id: 19, code: '19', hanzi: '番鼠', tailo: 'huan-tshí / huan-tshú', speechTailo: 'huan-tshí', moeId: null, mandarin: '土撥鼠',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：細隻圓滾滾的番鼠 (huan-tshí / huan-tshú)。',
           notes: '沙棕色直立警戒土撥鼠造型，具備奶油色肚皮、貼頭小圓耳、兩顆門牙與黑尖短尾巴。',
           glbName: 'taigi_19_huan-tshi.glb'
         },
         {
-          id: 20, code: '20', hanzi: '水獺', tailo: 'tsuí-thuah', speechTailo: 'tsuí-thuah', moeIds: ['1296'], mandarin: '水獺',
+          id: 20, code: '20', hanzi: '水獺', tailo: 'tsuí-thuah', speechTailo: 'tsuí-thuah', moeId: '1194', mandarin: '水獺',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：愛泅水的水獺 (tsuí-thuah)。',
           notes: '流線型深棕色水獺身軀，搭配奶油色喉腹、粗壯漸細泳尾與小鬚鬚。',
           glbName: 'taigi_20_tsui-thuah.glb'
         },
         {
-          id: 21, code: '21', hanzi: '洗熊', tailo: 'sé-hîm / sé-tshiú-hîm', speechTailo: 'sé-hîm', moeIds: [], mandarin: '浣熊',
+          id: 21, code: '21', hanzi: '洗熊', tailo: 'sé-hîm / sé-tshiú-hîm', speechTailo: 'sé-hîm', moeId: null, mandarin: '浣熊',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：目睭烏烏一圈的洗熊 (sé-hîm / sé-tshiú-hîm)。',
           notes: '灰棕色蓬鬆浣熊，具備招牌黑色強盜眼罩與黑棕相間的粗大環紋尾。',
           glbName: 'taigi_21_se-him.glb'
         },
         {
-          id: 22, code: '22', hanzi: '刺蝟', tailo: 'tsiam-uī', speechTailo: 'tsiam-uī', moeIds: [], mandarin: '刺蝟',
+          id: 22, code: '22', hanzi: '刺蝟', tailo: 'tsiam-uī', speechTailo: 'tsiam-uī', moeId: null, mandarin: '刺蝟',
           unit: 'quiz', unitLabel: '猜猜台語怎麼念', unitColor: '#B85D43',
           lesson: '猜猜我的台語怎麼念：規身軀攏是刺的刺蝟 (tsiam-uī)。',
           notes: '圓拱背部覆滿數十根雙色放射狀尖刺，露出奶油色尖臉與黑亮鼻頭。',
@@ -2072,6 +2105,131 @@
       let selectedIdx = 0;
       let hoveredIdx = -1;
 
+      // =========================================================
+      // 5.5 台語發音：教育部辭典真人錄音 → 意傳台語語音合成（備援）
+      // =========================================================
+      const AUDIO_CONFIG = {
+        // ① 教育部辭典錄音檔的 GitHub Pages 鏡像（ChhoeTaigi/KipSutianDataMirror），檔名 = 詞目編號(1).mp3
+        mirrorBase: 'https://chhoetaigi.github.io/KipSutianDataMirror/public/',
+        mirrorFallback: '20261019-0109',   // 已確認存在的版本資料夾；載入時會再讀 manifest.json 取得最新版本
+        mirrorLatest: null,
+        // ② 教育部辭典官網音檔：/media/imtong/subak/{編號÷1000 取整}/{編號}.wav
+        sutianBase: 'https://sutian.moe.edu.tw/media/imtong/subak/',
+        // ③ 意傳科技台語語音合成（辭典沒收的詞用；每個 IP 每分鐘有次數限制）
+        ttsUrl: (text) => 'https://hapsing.ithuan.tw/bangtsam?taibun=' + encodeURIComponent(text),
+        timeoutMs: 7000
+      };
+      // 頁面載入時先查鏡像的最新版本資料夾（失敗就沿用 mirrorFallback，不影響使用）
+      try {
+        fetch(AUDIO_CONFIG.mirrorBase + 'manifest.json')
+          .then(r => r.json())
+          .then(j => { if (j && /^\d{8}-\d{4}$/.test(j.latest_version_dir)) AUDIO_CONFIG.mirrorLatest = j.latest_version_dir; })
+          .catch(() => {});
+      } catch (e) {}
+      const SOURCE_LABEL = { moe: '教育部辭典・真人錄音', tts: 'AI 台語語音合成' };
+
+      const audioEl = new Audio();
+      audioEl.preload = 'auto';
+      let audioToken = 0;
+      let audioTimer = null;
+      let audioState = 'idle'; // idle | loading | playing | error
+
+      function buildAudioSources(a) {
+        const list = [];
+        if (a.moeId) {
+          const id = String(a.moeId);
+          const dirs = [];
+          if (AUDIO_CONFIG.mirrorLatest) dirs.push(AUDIO_CONFIG.mirrorLatest);
+          if (!dirs.includes(AUDIO_CONFIG.mirrorFallback)) dirs.push(AUDIO_CONFIG.mirrorFallback);
+          dirs.forEach(dir => list.push({ type: 'moe', url: AUDIO_CONFIG.mirrorBase + dir + '/imtong/sutiau/' + id + '(1).mp3' }));
+          list.push({ type: 'moe', url: AUDIO_CONFIG.sutianBase + Math.floor(Number(id) / 1000) + '/' + id + '.wav' });
+        }
+        if (a.speechTailo) list.push({ type: 'tts', url: AUDIO_CONFIG.ttsUrl(a.speechTailo) });
+        return list;
+      }
+
+      function setAudioState(state, srcType) {
+        audioState = state;
+        const btn = document.getElementById('btn-play-audio');
+        const label = document.getElementById('btn-play-label');
+        const hint = document.getElementById('audio-source');
+        if (!btn) return;
+        btn.dataset.state = state;
+        label.textContent = state === 'loading' ? '載入中…' : state === 'playing' ? '停止播放' : state === 'error' ? '重新播放' : '聽台語發音';
+        if (srcType) hint.textContent = SOURCE_LABEL[srcType] || '';
+      }
+
+      function refreshAudioHint(a) {
+        const first = buildAudioSources(a)[0];
+        document.getElementById('audio-source').textContent = first ? (SOURCE_LABEL[first.type] || '') : '';
+      }
+
+      function stopAudio() {
+        audioToken++;
+        clearTimeout(audioTimer);
+        audioEl.onplaying = audioEl.onended = audioEl.onerror = null;
+        try { audioEl.pause(); } catch (e) {}
+        audioEl.removeAttribute('src');
+        try { audioEl.load(); } catch (e) {}
+        setAudioState('idle');
+      }
+
+      function tryPlaySource(sources, i, token) {
+        if (token !== audioToken) return;
+        if (i >= sources.length) {
+          setAudioState('error');
+          console.warn('[台語發音] 所有來源都載入失敗：', sources.map(x => x.url));
+          showToast(sources.some(x => x.type === 'moe')
+            ? '這個發音暫時載入失敗，請稍後再按一次'
+            : '合成語音暫時無法使用（服務每分鐘有次數限制），請稍後再試');
+          return;
+        }
+        const s = sources[i];
+        let advanced = false;
+        const next = () => {
+          if (advanced || token !== audioToken) return;
+          advanced = true;
+          clearTimeout(audioTimer);
+          audioEl.onplaying = audioEl.onended = audioEl.onerror = null;
+          tryPlaySource(sources, i + 1, token);
+        };
+        clearTimeout(audioTimer);
+        audioEl.onerror = next;
+        audioEl.onplaying = () => {
+          if (advanced || token !== audioToken) return;
+          clearTimeout(audioTimer);
+          setAudioState('playing', s.type);
+        };
+        audioEl.onended = () => {
+          if (token !== audioToken) return;
+          setAudioState('idle');
+        };
+        audioTimer = setTimeout(next, AUDIO_CONFIG.timeoutMs);
+        setAudioState('loading', s.type);
+        audioEl.src = s.url;
+        const p = audioEl.play();
+        if (p && p.catch) {
+          p.catch(err => {
+            if (advanced || token !== audioToken) return;
+            if (err && err.name === 'AbortError') return;
+            if (err && err.name === 'NotAllowedError') {
+              stopAudio();
+              showToast('瀏覽器擋住了自動播放，請再按一次播放鍵');
+              return;
+            }
+            next();
+          });
+        }
+      }
+
+      function playAnimalAudio(idx) {
+        stopAudio();
+        const a = ANIMALS[idx];
+        const sources = buildAudioSources(a);
+        if (!sources.length) { showToast('這個詞目暫時沒有發音資料'); return; }
+        tryPlaySource(sources, 0, audioToken);
+      }
+
       const targetCamPos = new THREE.Vector3(0, 2.35, 9.2);
       const targetControlsCenter = new THREE.Vector3(0, 0.85, 0);
       let isCameraLerping = false;
@@ -2097,6 +2255,10 @@
         document.getElementById('insp-lesson').textContent = a.lesson;
         document.getElementById('insp-notes').textContent = a.notes;
         document.getElementById('btn-export-label').textContent = `匯出「${a.hanzi.split('（')[0]}」.GLB`;
+
+        // 切換動物時停止上一段發音並更新來源提示
+        stopAudio();
+        refreshAudioHint(a);
       }
 
       function enterInspectMode(idx) {
@@ -2139,6 +2301,7 @@
 
       function returnToOverview() {
         currentMode = 'overview';
+        stopAudio();
 
         document.getElementById('overview-left').classList.remove('panel-hidden-left');
         document.getElementById('overview-right').classList.remove('panel-hidden-right');
@@ -2398,6 +2561,12 @@
       document.getElementById('btn-inspect-reveal').addEventListener('click', () => {
         document.getElementById('insp-hanzi').classList.remove('quiz-blur');
         document.getElementById('insp-tailo').classList.remove('quiz-blur');
+      });
+
+      // 台語發音播放鍵
+      document.getElementById('btn-play-audio').addEventListener('click', () => {
+        if (audioState === 'playing' || audioState === 'loading') { stopAudio(); return; }
+        playAnimalAudio(selectedIdx);
       });
 
       // 匯出 .GLB 3D 模型檔
